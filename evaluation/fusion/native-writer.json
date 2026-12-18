@@ -1,0 +1,85 @@
+{
+  "backend": "llama-cxx",
+  "cutoff": {
+    "marked": true,
+    "stats": {
+      "cold": false,
+      "elapsed_ms": 410,
+      "prompt_tokens": 154,
+      "stop": "length",
+      "tokens": 4,
+      "total_ms": 410,
+      "ttft_ms": 326
+    }
+  },
+  "examples": [
+    {
+      "answer": "`Option<T>` は値が存在するかどうか（`Some` または `None`）を表す型であり、`Result<T, E>` は成功か失敗（`Ok` または `Err`）を表す型です。前者は単に値の有無のみを、後者はエラー情報を含む結果を扱うために使われます。",
+      "question": "RustのOptionとResultの違いを日本語で2文以内で説明して。型名を省略しないで。",
+      "stats": {
+        "cold": true,
+        "elapsed_ms": 1854,
+        "prompt_tokens": 154,
+        "stop": "eos",
+        "tokens": 71,
+        "total_ms": 5373,
+        "ttft_ms": 338
+      }
+    },
+    {
+      "answer": "パリ",
+      "question": "フランスの首都は？日本語の地名だけで答えて。",
+      "stats": {
+        "cold": false,
+        "elapsed_ms": 425,
+        "prompt_tokens": 143,
+        "stop": "eos",
+        "tokens": 1,
+        "total_ms": 426,
+        "ttft_ms": 381
+      }
+    },
+    {
+      "answer": "`Option<T>` は値が存在するかどうか（`Some` または `None`）を表す型であり、`Result<T, E>` は成功か失敗（`Ok` または `Err`）を表す型です。前者は単に値の有無のみを、後者はエラー情報を含む結果を扱うために使われます。",
+      "question": "RustのOptionとResultの違いを日本語で2文以内で説明して。型名を省略しないで。",
+      "stats": {
+        "cold": false,
+        "elapsed_ms": 2079,
+        "prompt_tokens": 154,
+        "stop": "eos",
+        "tokens": 71,
+        "total_ms": 2083,
+        "ttft_ms": 346
+      }
+    },
+    {
+      "answer": "`Option<T>` は値の有無のみを表し、`Result<T, E>` は成功か失敗（エラー情報を含む）を表す Rust の型です。",
+      "question": "それをさらに短く一文で説明して。",
+      "stats": {
+        "cold": false,
+        "elapsed_ms": 1401,
+        "prompt_tokens": 244,
+        "stop": "eos",
+        "tokens": 34,
+        "total_ms": 1405,
+        "ttft_ms": 549
+      }
+    }
+  ],
+  "long_source": {
+    "answer": "731",
+    "bytes": 4174,
+    "sha256": "c31e0468fd4ac1125ada100f6bce1d0ba9358077be979fa897b5f0b05c5f5497",
+    "stats": {
+      "cold": false,
+      "elapsed_ms": 5467,
+      "prompt_tokens": 2057,
+      "stop": "eos",
+      "tokens": 3,
+      "total_ms": 5469,
+      "ttft_ms": 5413
+    }
+  },
+  "same_after_truncation_and_long_prompt": true,
+  "same_after_unrelated_turn": true
+}

@@ -1,0 +1,342 @@
+{
+  "axiom": {
+    "repo": "Negix/AXIOM-0-27B",
+    "revision": "5a6c8d972c781d58f3212fac5a26cb77d7c72f3f",
+    "files": {
+      "README.md": [
+        10388,
+        "4e0276833d3ac27dd7b1c2497180b92a40642cb8"
+      ],
+      "adapter_config.json": [
+        391,
+        "7672f78bb1e5d9edf178327a325485cea5bbe7fa"
+      ],
+      "adapter_model.safetensors": [
+        435281296,
+        "87bbb8358cf9ce83d3fa6b1c50d07144814f070d1ea7f9d0d2afa878d863d098"
+      ],
+      "axiom0_manifest.json": [
+        556,
+        "fe045332f7cfc289f126ffe24b34bf38a573b942"
+      ],
+      "loopres_adapter/adapter.safetensors": [
+        24059400,
+        "f13eb906d4e923cb829a90147ec4a7a1461331e7da51d958abbc19664f4de119"
+      ],
+      "loopres_adapter/adapter_config.json": [
+        1052,
+        "74328a1d0770e29deec4765b5e1836951e0ec16e"
+      ],
+      "memory_babelea/code_tech.bpack": [
+        350356672,
+        "554174f3a4f1bd029baad333c8fd12566560617aa5dd882fd153dc4e95db9a8d"
+      ],
+      "memory_babelea/en_edu.bpack": [
+        467020608,
+        "31c5c14683ffc1ed2ead52fd178eb2d549df9b95a4ae4042614becfe6b918dba"
+      ],
+      "memory_babelea/ja_wiki.bpack": [
+        708058176,
+        "bb0107a1be702603cd463c9605c9c0453820c24a4e1b0af17ee78eff8e11d355"
+      ],
+      "memory_babelea/math_stem.bpack": [
+        443233280,
+        "0fc2bc40433a938a8e0274c35501d9a3152448b0d32f3b69c9287803a200bc0d"
+      ],
+      "memory_base/grp_cnt.u32": [
+        33554432,
+        "747d1dd74df95848cafa8af2a5338160d52df48548cbe8970d41f52968bcaa64"
+      ],
+      "memory_base/hh_index.bin": [
+        671088640,
+        "5a1414fe7253ab261612847d4a02c815779855f157145d607f3234d3e12be6fd"
+      ],
+      "memory_base/tier0_3g.axm": [
+        4294967296,
+        "a9a2f7b34385173e817363733060a9571c75220727baa4e27185e4284095984e"
+      ],
+      "memory_base/tier1_5g.axm": [
+        4294967296,
+        "2c7f2fcc0455122a8667fecfab585d88f6ca74a5ea44d9d552fcdf178a45f6a3"
+      ],
+      "memory_base/tier2_7g.axm": [
+        4294967296,
+        "8bae3dba3853f606554e06a1ab6cf2107d6d338d32533e52346a2fd5b2329c6c"
+      ],
+      "memory_base/tier3_9g.axm": [
+        4294967296,
+        "6832ca12b2d07488b5843b7574ea9dc955aca08a636fca96fe3d095c58ae36a9"
+      ],
+      "runtime/axiom0_kernels_9g.cu": [
+        18803,
+        "32a3f4f54ffa92443b6d0a7540dcf8a29a9933f1"
+      ]
+    }
+  },
+  "base": {
+    "repo": "sabicap/sabi-noema-1.5",
+    "revision": "5124b31c9d04218c82623a0bd963a4db5e16ef99",
+    "files": {
+      "LICENSE": [
+        11544,
+        "f938136e3adacfd92be087f6e113b5d6d97f678f"
+      ],
+      "README.md": [
+        14442,
+        "53d802cd7769510fe06deee3e7245b039bdf4b20"
+      ],
+      "chat_template.jinja": [
+        8952,
+        "c0c686f9c38d70d179fb7b5f5aa7530bc913dda3"
+      ],
+      "config.json": [
+        3528,
+        "57b069d599584c58e0190083e5cb357af9b92bfb"
+      ],
+      "generation_config.json": [
+        234,
+        "c301e243261721cd315302f528651c89e5d87fa6"
+      ],
+      "loopres_adapter/adapter.safetensors": [
+        24059400,
+        "f13eb906d4e923cb829a90147ec4a7a1461331e7da51d958abbc19664f4de119"
+      ],
+      "loopres_adapter/adapter_config.json": [
+        1052,
+        "74328a1d0770e29deec4765b5e1836951e0ec16e"
+      ],
+      "model-00001-of-00012.safetensors": [
+        4997475144,
+        "924b6ecd173f7bb941df0e74b06d80b310d33c3cfb5f3d80bdb7d50d3dd6870f"
+      ],
+      "model-00002-of-00012.safetensors": [
+        4965146368,
+        "7d050e44e2854cf839db67fcda02cf6a220687aa6dbe2afd146cb89e01c508b9"
+      ],
+      "model-00003-of-00012.safetensors": [
+        4996707368,
+        "7b19318f506fd1d01ab5c34616acc39c12647a1d2fee0d29d876a035ea0e5b8b"
+      ],
+      "model-00004-of-00012.safetensors": [
+        4902313688,
+        "7ba90791ad69f639a779e4e1793542d937f17c01efae161cc5963c8dc88453b3"
+      ],
+      "model-00005-of-00012.safetensors": [
+        4974752704,
+        "da3fff14b4785d2827ef4be2079c83b883d2e0722834bf4964bf65b718d2865f"
+      ],
+      "model-00006-of-00012.safetensors": [
+        4924268384,
+        "e17a480bbbcc4c91274a1786ef9425316feaa7bd47f4a7d2b7736b41ba4d0de3"
+      ],
+      "model-00007-of-00012.safetensors": [
+        4974752704,
+        "0643ab1c0f320f3df82af56118ca296b066d61fc79851e987566a3c4d0d7d9d4"
+      ],
+      "model-00008-of-00012.safetensors": [
+        4902231744,
+        "8fc503ac7dd9bd2d0d0aa25ffb08e6250f5b257fcc9addf9abbc4fddf6b300fd"
+      ],
+      "model-00009-of-00012.safetensors": [
+        4996789336,
+        "e6b131909c668725f0ac097a0cafd595c2ac940a0afcef15e62bddc5943e64f3"
+      ],
+      "model-00010-of-00012.safetensors": [
+        4902231760,
+        "11664075c65b7b5aa82b858e2bec4cb1fbff384b85aa08ba97b6e765cd9560e6"
+      ],
+      "model-00011-of-00012.safetensors": [
+        2634156168,
+        "2e24c6adeec1ea684d1626452f663886cb7a3654dc5a183b29b32bb2c513b3d6"
+      ],
+      "model-00012-of-00012.safetensors": [
+        2542796928,
+        "679703f5ea663158ac8d77bd05953ea34c22958ed7f9fa18c60225865876066e"
+      ],
+      "model.safetensors.index.json": [
+        111073,
+        "044d30ebad5bc127a869e1898f0903818c924976"
+      ],
+      "processor_config.json": [
+        1191,
+        "33818c7f9e991ad735fd240209f4fa73e6c28c50"
+      ],
+      "tokenizer.json": [
+        19989325,
+        "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"
+      ],
+      "tokenizer_config.json": [
+        1120,
+        "18c8880254daabb2dfa7c7c4aa2945bb11b8bfbf"
+      ]
+    }
+  },
+  "akebono": {
+    "repo": "hisakata-ai/akebono-27m-chat",
+    "revision": "52007de8eb429f343b9f5b034e6628d65c14a162",
+    "files": {
+      "LICENSE": [
+        11358,
+        "d645695673349e3947e8e5ae42332d0ac3164cd7"
+      ],
+      "README.md": [
+        647,
+        "de895e8e8b1b7f1ae6c4ce93ed513ec22b4923e4"
+      ],
+      "model.safetensors": [
+        106201400,
+        "8ae84baec85bd924607c2aacf4eac6bb466871e18bb34a46e3a1f51e7c4d28c2"
+      ],
+      "tokenizer.model": [
+        123375,
+        "04ac044fe0b86d9fa3033837e378752f080fe15e07fdafd8aeba29e90da9b48d"
+      ]
+    }
+  },
+  "miidu": {
+    "repo": "natutubaki/Miidu-Embedding-v0.1",
+    "revision": "4928e457168f7d7fb81874c463fb8e0a2f1fdbc0",
+    "files": {
+      "LICENSE": [
+        9475,
+        "ef101221c1b23ee3016966d2bd85f2b0a1ea2755"
+      ],
+      "Miidu-Kaname-v0.1.safetensors": [
+        61218208,
+        "c642b220e5728ddd736275a3559664e1698b9f4677d7361e8fe5fab7ba27f74b"
+      ],
+      "Miidu-Saguru-v0.1.safetensors": [
+        5770760,
+        "cad1e8b6e82270fbe99ad361efe846d140d85504ce954d269c78baebd82f2691"
+      ],
+      "Miidu-Tabanu-v0.1.safetensors": [
+        38579564,
+        "6a4093b836d4e7bf6162bd0101b9fa99f05cac326e48c0288d197fde06560fc7"
+      ],
+      "NOTICE": [
+        339,
+        "3f0b743e6748fdb20e2b4973360dca4e51441144"
+      ],
+      "README.md": [
+        9292,
+        "b13e0bf3b19ec06afc63b139a5115aaaf636660c"
+      ],
+      "config.json": [
+        1515,
+        "e29a82a635075f65e4a855e3b655f06d7a7ae022"
+      ],
+      "manifest.json": [
+        1876,
+        "9f8bcb8b9a380d653e606dc6ee0b63585670d63f"
+      ]
+    }
+  },
+  "r0": {
+    "repo": "eightman999/kamimusuhi-r0-memory-gate",
+    "revision": "2ea89cce568ce41bdc54d0e08f41fb08250dc305",
+    "files": {
+      "README.md": [
+        4694,
+        "93b158dd961dd5a38ce144758ad0d540b018d022"
+      ],
+      "coreml/r0_mlp_s0.mlpackage/Data/com.apple.CoreML/model.mlmodel": [
+        3871,
+        "d800f2e0a74f81c4e459184453dd559c20681ca40de21880cbd54f7e6e1c9a5c"
+      ],
+      "coreml/r0_mlp_s0.mlpackage/Data/com.apple.CoreML/weights/weight.bin": [
+        284160,
+        "96121724cad4e8fa3ccbb2c47edc7e07125d34abe4ae33f2bb46e57e0c74a5cb"
+      ],
+      "coreml/r0_mlp_s0.mlpackage/Manifest.json": [
+        617,
+        "3884cd9a5e9d82befe36cbcc340abbe54ac12332"
+      ]
+    }
+  },
+  "jev": {
+    "repo": "eightman999/jevlite-swechat-ja",
+    "revision": "f547469aab39e9bb3583ec33c21ea7f37b66c4c5",
+    "files": {
+      "README.md": [
+        3372,
+        "5057a2fa6a742a53214a7b3067d671723b5bd0de"
+      ],
+      "coreml/jevlite-512.mlpackage/Data/com.apple.CoreML/model.mlmodel": [
+        574063,
+        "65147f22250a7d9c25dc73f0bbfaf90d89aa27f2dfa00b7eafe32c6bb2be6fbe"
+      ],
+      "coreml/jevlite-512.mlpackage/Data/com.apple.CoreML/weights/weight.bin": [
+        264718144,
+        "441d43283b9888bd206e3a6b66e927720d77af5e9f53a2658ce287fad94e8fc2"
+      ],
+      "coreml/jevlite-512.mlpackage/Manifest.json": [
+        617,
+        "84f1295f767f376b00f9e4a14f607228f328a7d6"
+      ],
+      "coreml/jevlite-512.mlpackage/executorch_debug_handle_mapping.json": [
+        586545,
+        "188b851963fd41b1f690ff51ef3a959a3b2770a2"
+      ],
+      "coreml/manifest.json": [
+        643,
+        "45f5013b877ccaf1ef9373e39297b3f247a5ae01"
+      ]
+    }
+  },
+  "tokenizer": {
+    "repo": "sbintuitions/modernbert-ja-130m",
+    "revision": "28c180b16463ba6f3fa79b48756fbf21586fe23e",
+    "files": {
+      "LICENSE": [
+        1070,
+        "683059167395f2af158e6fe42958ab844180fe27"
+      ],
+      "README.md": [
+        16910,
+        "a4a7c95d5751d6f777bf12e627b465c135514a31"
+      ],
+      "config.json": [
+        1225,
+        "a66cbcfa77b0b51b10391e37e924469f825e1979"
+      ],
+      "special_tokens_map.json": [
+        968,
+        "5b2990c23a7b26649482db1fdd447b0aee8b14d3"
+      ],
+      "tokenizer.json": [
+        6724873,
+        "8289cb63738c88756e373156923ca5c6de4518d0"
+      ],
+      "tokenizer.model": [
+        1831879,
+        "008293028e1a9d9a1038d9b63d989a2319797dfeaa03f171093a57b33a3a8277"
+      ],
+      "tokenizer_config.json": [
+        3806,
+        "32f86520885caacf1c6d1e898f23f6ae80ed59e1"
+      ]
+    }
+  },
+  "reranker": {
+    "repo": "hotchpotch/japanese-reranker-xsmall-v2",
+    "revision": "de99fd2f16c7b5df1df1bcc1d9ad2c16d88ce93a",
+    "files": {
+      "README.md": [
+        11200,
+        "2175c2a830130da0bf61df8c0efaaea5f0fb422f"
+      ],
+      "config.json": [
+        1349,
+        "01bbaf2d9b2f000ff34e25d7a4cbc4d0d6612e98"
+      ],
+      "model.safetensors": [
+        147093036,
+        "93a48c41e3deeb772a024057ed163f803dfe550052b9e2155cbe2b9631602961"
+      ],
+      "tokenizer_config.json": [
+        3779,
+        "c3048587f403be5134d92a477ba807cd5d763a72"
+      ]
+    }
+  }
+}

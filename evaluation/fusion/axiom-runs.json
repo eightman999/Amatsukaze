@@ -1,0 +1,370 @@
+{
+  "session": "2026-12-18",
+  "gpu": "RTX 3060 12 GiB",
+  "pilot_single_pass": [
+    {
+      "input": {
+        "question": "フランスの首都を日本語で一語だけ答えてください。",
+        "limit": 40
+      },
+      "answer": "パリ",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 42,
+        "loopres": false,
+        "vision": false,
+        "prompt_tokens": 75,
+        "generated": 1,
+        "tier2": {
+          "total_steps": 2,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "shards_hit": 4,
+        "passages_used": 0,
+        "ttft_s": 9.819,
+        "elapsed_s": 10.51,
+        "peak_alloc_mib": 9535
+      }
+    },
+    {
+      "input": {
+        "question": "東京は日本の首都ですか。短く答えてください。",
+        "limit": 50
+      },
+      "answer": "はい、東京は日本の首都です。",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 42,
+        "loopres": false,
+        "vision": false,
+        "prompt_tokens": 75,
+        "generated": 8,
+        "tier2": {
+          "total_steps": 9,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "shards_hit": 4,
+        "passages_used": 0,
+        "ttft_s": 2.613,
+        "elapsed_s": 7.909,
+        "peak_alloc_mib": 9537
+      }
+    },
+    {
+      "input": {
+        "question": "Pythonでリストの重複を順序を保って除く一行の式を答えて。変数はxs。",
+        "limit": 100
+      },
+      "answer": "```python\nlist(dict.fromkeys(xs))\n```\n\n`dict.fromkeys` はキーの重複を除去しつつ挿入順（＝元の順序）を保持するため、そのまま `list()` で変換すれば順序を保った重複除去の一覧になります。",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 42,
+        "loopres": false,
+        "vision": false,
+        "prompt_tokens": 85,
+        "generated": 53,
+        "tier2": {
+          "total_steps": 54,
+          "tier2_hits": 2,
+          "hit_rate": 0.037,
+          "candidates_boosted": 16,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "shards_hit": 4,
+        "passages_used": 0,
+        "ttft_s": 14.364,
+        "elapsed_s": 49.478,
+        "peak_alloc_mib": 9538
+      }
+    }
+  ],
+  "loopres_controls": [
+    {
+      "input": {
+        "question": "フランスの首都を日本語で一語だけ答えてください。",
+        "limit": 24
+      },
+      "answer": "パリ",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 46,
+        "loopres": true,
+        "vision": false,
+        "router_tensors": 23,
+        "shards_hit": 4,
+        "shards_failed": 0,
+        "source_ids": [],
+        "search_ms": 2986,
+        "loops": 2,
+        "prompt_tokens": 75,
+        "generated": 1,
+        "tier2": {
+          "total_steps": 2,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "passages_used": 0,
+        "ttft_s": 6.143,
+        "elapsed_s": 6.76,
+        "peak_alloc_mib": 10519
+      }
+    },
+    {
+      "input": {
+        "question": "Python programming language syntax indentation について日本語で短く説明してください。",
+        "limit": 96
+      },
+      "answer": "Pythonでは、インデント（行頭の空白）でブロック構造を示します。`if`や`for`などの文の直下は、通常4スペースで1行分だけ入れます。括弧でブロックを囲む必要はなく、同じブロック内の行は同じ幅で揃える必要があります。",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 46,
+        "loopres": true,
+        "vision": false,
+        "router_tensors": 23,
+        "shards_hit": 4,
+        "shards_failed": 0,
+        "source_ids": [
+          "en_edu/5da99576a9e4443d"
+        ],
+        "search_ms": 1125,
+        "loops": 2,
+        "prompt_tokens": 184,
+        "generated": 64,
+        "tier2": {
+          "total_steps": 65,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "passages_used": 1,
+        "ttft_s": 4.083,
+        "elapsed_s": 35.826,
+        "peak_alloc_mib": 10609
+      }
+    },
+    {
+      "input": {
+        "question": "フランスの首都を日本語で一語だけ答えてください。",
+        "limit": 24
+      },
+      "answer": "パリ",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 46,
+        "loopres": true,
+        "vision": false,
+        "router_tensors": 23,
+        "shards_hit": 4,
+        "shards_failed": 0,
+        "source_ids": [],
+        "search_ms": 3134,
+        "loops": 2,
+        "prompt_tokens": 75,
+        "generated": 1,
+        "tier2": {
+          "total_steps": 2,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "passages_used": 0,
+        "ttft_s": 4.594,
+        "elapsed_s": 5.081,
+        "peak_alloc_mib": 10519
+      }
+    },
+    {
+      "input": {
+        "question": "Python programming language syntax indentation について日本語で短く説明してください。",
+        "limit": 96,
+        "tier3": false
+      },
+      "answer": "Pythonでは、インデント（行頭の空白）でブロック構造（if、for、defなど）を示します。同じブロック内の行は同じ幅の空白（通常4スペース）で揃え、入れ子ごとに深くします。括弧や波括弧で区切る言語と違い、インデントが構文の一部です。",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 46,
+        "loopres": true,
+        "vision": false,
+        "router_tensors": 23,
+        "loops": 2,
+        "prompt_tokens": 77,
+        "generated": 71,
+        "tier2": {
+          "total_steps": 72,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "shards_hit": 0,
+        "passages_used": 0,
+        "ttft_s": 1.456,
+        "elapsed_s": 36.269,
+        "peak_alloc_mib": 10519
+      }
+    },
+    {
+      "input": {
+        "question": "Python programming language syntax indentation について日本語で短く説明してください。",
+        "limit": 96,
+        "loops": 1
+      },
+      "answer": "Pythonでは、インデント（行頭の空白）でブロック構造を示します。`if`や`for`などの文の直下は、通常4スペースで1段深くします。括弧や波括弧で範囲を囲む必要はなく、インデントが一致しないと`IndentationError`になります。",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 46,
+        "loopres": false,
+        "vision": false,
+        "router_tensors": 23,
+        "shards_hit": 4,
+        "shards_failed": 0,
+        "source_ids": [
+          "en_edu/5da99576a9e4443d"
+        ],
+        "search_ms": 38,
+        "loops": 1,
+        "prompt_tokens": 184,
+        "generated": 67,
+        "tier2": {
+          "total_steps": 68,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "passages_used": 1,
+        "ttft_s": 1.999,
+        "elapsed_s": 29.628,
+        "peak_alloc_mib": 10431
+      }
+    },
+    {
+      "input": {
+        "question": "東京は日本の首都ですか。短く答えてください。",
+        "limit": 36
+      },
+      "answer": "はい、東京は日本の首都です。",
+      "stop": "eos",
+      "stats": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 46,
+        "loopres": true,
+        "vision": false,
+        "router_tensors": 23,
+        "shards_hit": 4,
+        "shards_failed": 0,
+        "source_ids": [],
+        "search_ms": 129,
+        "loops": 2,
+        "prompt_tokens": 75,
+        "generated": 8,
+        "tier2": {
+          "total_steps": 9,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "passages_used": 0,
+        "ttft_s": 1.569,
+        "elapsed_s": 5.489,
+        "peak_alloc_mib": 10519
+      }
+    }
+  ],
+  "resident": {
+    "turns": 13,
+    "question": "/deep 日本語で一言だけ。フランスの首都は？",
+    "expected_substring": "パリ",
+    "matched": true,
+    "trace": {
+      "pre": {
+        "complexity": [
+          "0",
+          0.784
+        ],
+        "tool_needed": [
+          "false",
+          0.849
+        ]
+      },
+      "axiom": {
+        "merged": 400,
+        "int4": 401,
+        "gpu_layers": 46,
+        "loopres": true,
+        "vision": false,
+        "router_tensors": 23,
+        "shards_hit": 4,
+        "shards_failed": 0,
+        "source_ids": [
+          "ja_wiki/d8559e1b98903eff"
+        ],
+        "search_ms": 3125,
+        "loops": 2,
+        "prompt_tokens": 266,
+        "generated": 3,
+        "tier2": {
+          "total_steps": 4,
+          "tier2_hits": 0,
+          "hit_rate": 0.0,
+          "candidates_boosted": 0,
+          "w_base": 0.12,
+          "w_exact": 0.35
+        },
+        "passages_used": 1,
+        "ttft_s": 8.461,
+        "elapsed_s": 10.004,
+        "peak_alloc_mib": 10686
+      },
+      "route": "axiom",
+      "post": {
+        "needs_correction": [
+          "false",
+          0.636
+        ],
+        "next_action": [
+          "correction",
+          0.435
+        ]
+      },
+      "ms": 10132
+    }
+  }
+}

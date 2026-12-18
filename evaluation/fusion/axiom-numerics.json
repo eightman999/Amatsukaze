@@ -1,0 +1,152 @@
+{
+  "tests": {
+    "sampled_merged_layers": true,
+    "router": true,
+    "single_pass": true,
+    "incremental": true,
+    "fresh_request": true,
+    "storage": true
+  },
+  "quantized": {
+    "model.language_model.layers.0.mlp.up_proj.weight": {
+      "cosine": 0.9959332346916199,
+      "max_abs": 0.22619286179542542,
+      "mean_abs": 0.05077631026506424,
+      "top1_equal": true
+    },
+    "model.language_model.layers.19.self_attn.q_proj.weight": {
+      "cosine": 0.9957143068313599,
+      "max_abs": 0.37416505813598633,
+      "mean_abs": 0.0835781991481781,
+      "top1_equal": true
+    },
+    "model.language_model.layers.63.mlp.down_proj.weight": {
+      "cosine": 0.9953649044036865,
+      "max_abs": 0.7483091354370117,
+      "mean_abs": 0.11892572045326233,
+      "top1_equal": true
+    }
+  },
+  "runtime": {
+    "merged": 400,
+    "int4": 401,
+    "gpu_layers": 46,
+    "loopres": true,
+    "vision": false,
+    "router_tensors": 23
+  },
+  "router": [
+    {
+      "cosine": 1.0,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_equal": true
+    },
+    {
+      "cosine": 1.0,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_equal": true
+    },
+    {
+      "cosine": 1.0,
+      "max_abs": 1.52587890625e-05,
+      "mean_abs": 1.4901161415892261e-09,
+      "top1_equal": true
+    },
+    {
+      "cosine": 1.0,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_equal": true
+    },
+    {
+      "cosine": 0.9999999403953552,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_equal": true
+    },
+    {
+      "cosine": 1.0,
+      "max_abs": 7.450580596923828e-09,
+      "mean_abs": 7.275957722603643e-13,
+      "top1_equal": true
+    },
+    {
+      "cosine": 1.0,
+      "max_abs": 9.5367431640625e-07,
+      "mean_abs": 9.313225884932663e-11,
+      "top1_equal": true
+    },
+    {
+      "cosine": 1.0,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_equal": true
+    },
+    {
+      "cosine": 1.0,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_equal": true
+    }
+  ],
+  "r1_vs_hf": {
+    "cosine": 1.0000001192092896,
+    "max_abs": 0.0,
+    "mean_abs": 0.0,
+    "top1_equal": true
+  },
+  "n_vocab": 248320,
+  "caches": {
+    "buffers": [
+      40,
+      40
+    ],
+    "aliases": 0,
+    "lengths": [
+      11,
+      11
+    ]
+  },
+  "prompt_length": 11,
+  "incremental_vs_prefill": [
+    {
+      "cosine": 0.9999687671661377,
+      "max_abs": 0.125,
+      "mean_abs": 0.020777234807610512,
+      "top1_equal": true
+    },
+    {
+      "cosine": 0.9999528527259827,
+      "max_abs": 0.125,
+      "mean_abs": 0.0182059183716774,
+      "top1_equal": true
+    },
+    {
+      "cosine": 0.9999634027481079,
+      "max_abs": 0.15625,
+      "mean_abs": 0.02096390724182129,
+      "top1_equal": true
+    }
+  ],
+  "after_incremental": {
+    "buffers": [
+      40,
+      40
+    ],
+    "aliases": 0,
+    "lengths": [
+      11,
+      11
+    ]
+  },
+  "a_b_a": {
+    "cosine": 1.0,
+    "max_abs": 0.0,
+    "mean_abs": 0.0,
+    "top1_equal": true
+  },
+  "peak_mib": 10693,
+  "seconds": 91.78
+}

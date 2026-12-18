@@ -1,0 +1,20 @@
+{
+  "history": "cold_empty",
+  "mode": "plan_only",
+  "modules": [
+    "avatar",
+    "fusion",
+    "local",
+    "resident",
+    "rig",
+    "runtime"
+  ],
+  "tasks": [
+    "fusion:check",
+    "resident:check",
+    "avatar:check",
+    "rig:check",
+    "runtime:check",
+    "local:check"
+  ]
+}

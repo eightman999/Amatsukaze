@@ -1,0 +1,21 @@
+# Build products, model caches, individual data, generated reports
+/target/
+/.local/
+/artifacts/
+/data/
+/logs/
+.env
+.env.*
+.DS_Store
+*.pem
+*.key
+*.safetensors
+*.gguf
+*.mlpackage/
+*.mlmodelc/
+*.bpack
+*.glb
+*.blend
+*.zip
+/deploy/resident/local/
+/deploy/resident/dashboard/assets/mio/sculpt.gz

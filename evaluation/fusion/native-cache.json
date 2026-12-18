@@ -1,0 +1,11 @@
+{
+  "cold": {
+    "coreml_cache": "built",
+    "models_ms": 17789
+  },
+  "warm": {
+    "coreml_cache": "reused",
+    "models_ms": 1372
+  },
+  "matches": true
+}

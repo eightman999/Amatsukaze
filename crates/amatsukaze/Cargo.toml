@@ -1,0 +1,32 @@
+[package]
+name = "amatsukaze"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+default-run = "amatsukaze"
+
+[[bin]]
+name = "amatsukaze"
+path = "src/main.rs"
+
+[dependencies]
+kamimusuhi-statements.workspace = true
+proc-macro2 = {version="1", features=["span-locations"]}
+syn = {version="2", features=["full","visit"]}
+anyhow = "1"
+base64 = "0.22"
+flate2 = "1"
+half = { version = "2.7", default-features = false }
+regex = "1"
+serde.workspace = true
+# Keep GLB bounds identical whether the resident was built in the same command or separately.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
+signal-hook = "0.3"
+tempfile.workspace = true
+kamimusuhi-local.workspace = true
+
+[lints]
+workspace = true

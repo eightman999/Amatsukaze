@@ -1,0 +1,36 @@
+# Amatsukaze の Kamimusuhi ランタイム
+
+[Amatsukaze の概要](../README.md) · [English quickstart](../README.en.md) · [日本語仕様](https://github.com/eightman999/kamimusuhi/blob/afbdf5cb0411e5908e6b93d153892e3cec4abf6d/spec.md) · [研究・設計資料](../docs/README.md)
+
+**初めての方は [02 ローカルで動かす](./02-quickstart.md) から。** 実モデルを持っていなくても、会話の再開と記憶の引き継ぎを試せます。すでに個体がある場合は、同じ設定を使い、[09 診断と復旧](./09-operations.md) で保存先を確認してください。
+
+## いま知りたいこと
+
+| 質問 | 読む順番 |
+|---|---|
+| 何が再起動を越えて残る？ | [01 全体図](./01-overview.md) → [05 記憶と出典](./05-individual.md) |
+| 手元のモデルで話したい | [02 起動](./02-quickstart.md) → [08 画面とクライアント](./08-surfaces.md) |
+| アプリから会話を送るには？ | [03 HTTP と CLI](./03-api-reference.md) → [04 推論先と送信範囲](./04-resident.md) |
+| 送信は成功したのに履歴が空 | [09 症状別の切り分け](./09-operations.md) → [03 応答の読み方](./03-api-reference.md) |
+| 別のマシンで処理したい | [06 ノード間通信](./06-peers.md) → [07 仕事の委譲と承認](./07-tasks-tools.md) |
+| 記憶の設計を評価したい | [05 記録と想起](./05-individual.md) → [10 FIO との比較](./10-fio.md) |
+| リリースできる状態か判断したい | [11 V1 の確認項目](./11-v1-readiness.md) → [今回の検証記録](../docs/verification/v1-local-2026-12-18.md) |
+
+## 言葉を引く
+
+| 用語 | このプロジェクトでの意味 |
+|---|---|
+| 個体 / individual | ひとつの ID と変更履歴を持つ継続の単位。モデルの選択やプロセスとは別に管理する |
+| 正本 / canonical state | 個体が正式に採用した状態とその系譜。`head` は現在の更新位置、`root_commit_id` は起点 |
+| resident | HTTP を受け付け、対話、推論先の選択、記録、監視を担当する常駐サービス |
+| runtime | 個体を復元し、根拠を選び、変更の提案・検査・確定を行う処理系 |
+| subject | 会話の区別に使う名前。同じノードの操作権限を持つ人は別の会話も参照できる |
+| tier | モデルの接続先と利用条件をまとめた設定。`local` などの名前だけでは送信範囲は決まらない |
+| spool | 同期先に接続できないときも受け付ける、ノード上の記録置き場 |
+| Library | 個体が参照できる外部資料。個体が実際に経験した出来事と区別する |
+
+## この Wiki の読み方
+
+このディレクトリはリポジトリと同じ版で管理します。[仕様](https://github.com/eightman999/kamimusuhi/blob/afbdf5cb0411e5908e6b93d153892e3cec4abf6d/spec.md) は目標と制約、各ページの実装リンクは現状、[検証記録](../docs/verification) は特定の条件での観測です。外部サービス、別ノード、実機の結果は実施条件ごとに扱います。
+
+更新時は `scripts/check-docs` でリンク、JSON 例、HTTP ルート表と CLI 一覧を確認できます。手順の動作確認は [11](./11-v1-readiness.md) にあります。

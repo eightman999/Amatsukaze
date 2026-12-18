@@ -1,0 +1,265 @@
+{
+  "session": "2026-12-18",
+  "gpu": "RTX 3060 12GiB",
+  "verification": {
+    "a_b_a": {
+      "cosine": 0.9999999403953552,
+      "max_abs": 0,
+      "top1_equal": true
+    },
+    "backend": {
+      "backend": "aten-cxx",
+      "gpu_layers": 46,
+      "int4": 401,
+      "loopres": true,
+      "merged": 400,
+      "router_tensors": 23,
+      "vision": false
+    },
+    "incremental_vs_prefill": [
+      {
+        "cosine": 0.9999850392341614,
+        "max_abs": 0.09375,
+        "top1_equal": true
+      },
+      {
+        "cosine": 0.9999787211418152,
+        "max_abs": 0.125,
+        "top1_equal": true
+      },
+      {
+        "cosine": 0.9999808669090271,
+        "max_abs": 0.109375,
+        "top1_equal": true
+      }
+    ],
+    "peak_mib": 10692,
+    "quantized": [
+      {
+        "cosine": 0.995976984500885,
+        "layer": "layers.0.mlp.up_proj"
+      },
+      {
+        "cosine": 0.9958968162536621,
+        "layer": "layers.19.self_attn.q_proj"
+      },
+      {
+        "cosine": 0.995514988899231,
+        "layer": "layers.63.mlp.down_proj"
+      }
+    ],
+    "separate_buffers": 64,
+    "tokens": 10,
+    "vocabulary": 248320
+  },
+  "ready": {
+    "backend": "aten-cxx",
+    "gpu_layers": 46,
+    "int4": 401,
+    "loopres": true,
+    "merged": 400,
+    "ready": true,
+    "router_tensors": 23,
+    "vision": false
+  },
+  "cases": [
+    {
+      "input": {
+        "question": "フランスの首都を日本語で一語だけ答えてください。",
+        "limit": 24
+      },
+      "answer": "パリ",
+      "stats": {
+        "backend": "aten-cxx",
+        "elapsed_s": 4.885,
+        "generated": 1,
+        "gpu_layers": 46,
+        "int4": 401,
+        "loopres": true,
+        "loops": 2,
+        "merged": 400,
+        "passages_used": 0,
+        "peak_alloc_mib": 10519,
+        "prompt_tokens": 75,
+        "router_tensors": 23,
+        "search_ms": 2940,
+        "shards_failed": 0,
+        "shards_hit": 4,
+        "source_ids": [],
+        "tier2": {
+          "candidates_boosted": 0,
+          "tier2_hits": 0,
+          "total_steps": 2
+        },
+        "ttft_s": 4.418,
+        "vision": false
+      },
+      "stop": "eos"
+    },
+    {
+      "input": {
+        "question": "東京は日本の首都ですか。短く答えてください。",
+        "limit": 36
+      },
+      "answer": "はい、東京は日本の首都です。",
+      "stats": {
+        "backend": "aten-cxx",
+        "elapsed_s": 5.398,
+        "generated": 8,
+        "gpu_layers": 46,
+        "int4": 401,
+        "loopres": true,
+        "loops": 2,
+        "merged": 400,
+        "passages_used": 0,
+        "peak_alloc_mib": 10519,
+        "prompt_tokens": 75,
+        "router_tensors": 23,
+        "search_ms": 311,
+        "shards_failed": 0,
+        "shards_hit": 4,
+        "source_ids": [],
+        "tier2": {
+          "candidates_boosted": 0,
+          "tier2_hits": 0,
+          "total_steps": 9
+        },
+        "ttft_s": 1.729,
+        "vision": false
+      },
+      "stop": "eos"
+    },
+    {
+      "input": {
+        "question": "Rust vector iterator collect について日本語で短く説明してください。",
+        "limit": 112
+      },
+      "answer": "Rustの`Iterator::collect()`は、イテレータの要素を指定されたコレクション型（`Vec`、`String`、`HashMap`など）に集約するメソッドです。\n\n```rust\nlet v: Vec<i32> = (1..=5).collect();\n```\n\n型注釈（`Vec<i32>`など）で目標型を指定し、コンパイラが`FromIterator`を実装した型に変換します。`Vec::from_iter`や`into",
+      "stats": {
+        "backend": "aten-cxx",
+        "elapsed_s": 54.901,
+        "generated": 112,
+        "gpu_layers": 46,
+        "int4": 401,
+        "loopres": true,
+        "loops": 2,
+        "merged": 400,
+        "passages_used": 0,
+        "peak_alloc_mib": 10520,
+        "prompt_tokens": 77,
+        "router_tensors": 23,
+        "search_ms": 2725,
+        "shards_failed": 0,
+        "shards_hit": 4,
+        "source_ids": [],
+        "tier2": {
+          "candidates_boosted": 95,
+          "tier2_hits": 12,
+          "total_steps": 112
+        },
+        "ttft_s": 4.173,
+        "vision": false
+      },
+      "stop": "length"
+    },
+    {
+      "input": {
+        "question": "フランスの首都を日本語で一語だけ答えてください。",
+        "limit": 24
+      },
+      "answer": "パリ",
+      "stats": {
+        "backend": "aten-cxx",
+        "elapsed_s": 2.411,
+        "generated": 1,
+        "gpu_layers": 46,
+        "int4": 401,
+        "loopres": true,
+        "loops": 2,
+        "merged": 400,
+        "passages_used": 0,
+        "peak_alloc_mib": 10519,
+        "prompt_tokens": 75,
+        "router_tensors": 23,
+        "search_ms": 554,
+        "shards_failed": 0,
+        "shards_hit": 4,
+        "source_ids": [],
+        "tier2": {
+          "candidates_boosted": 0,
+          "tier2_hits": 0,
+          "total_steps": 2
+        },
+        "ttft_s": 1.954,
+        "vision": false
+      },
+      "stop": "eos"
+    },
+    {
+      "input": {
+        "question": "Give a short Rust expression to sum the integers from 1 to 10 inclusive. Code only.",
+        "limit": 88,
+        "loops": 1
+      },
+      "answer": "(1..=10).sum::<i32>()",
+      "stats": {
+        "backend": "aten-cxx",
+        "elapsed_s": 8.722,
+        "generated": 13,
+        "gpu_layers": 46,
+        "int4": 401,
+        "loopres": false,
+        "loops": 1,
+        "merged": 400,
+        "passages_used": 0,
+        "peak_alloc_mib": 10405,
+        "prompt_tokens": 84,
+        "router_tensors": 23,
+        "search_ms": 2532,
+        "shards_failed": 0,
+        "shards_hit": 4,
+        "source_ids": [],
+        "tier2": {
+          "candidates_boosted": 56,
+          "tier2_hits": 7,
+          "total_steps": 14
+        },
+        "ttft_s": 3.647,
+        "vision": false
+      },
+      "stop": "eos"
+    },
+    {
+      "input": {
+        "question": "日本語で一言だけ。フランスの首都は？",
+        "limit": 24,
+        "tier3": false
+      },
+      "answer": "パリです。",
+      "stats": {
+        "backend": "aten-cxx",
+        "elapsed_s": 2.747,
+        "generated": 3,
+        "gpu_layers": 46,
+        "int4": 401,
+        "loopres": true,
+        "loops": 2,
+        "merged": 400,
+        "passages_used": 0,
+        "peak_alloc_mib": 10519,
+        "prompt_tokens": 73,
+        "router_tensors": 23,
+        "shards_failed": 0,
+        "shards_hit": 0,
+        "tier2": {
+          "candidates_boosted": 0,
+          "tier2_hits": 0,
+          "total_steps": 4
+        },
+        "ttft_s": 1.378,
+        "vision": false
+      },
+      "stop": "eos"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "audio": {
+    "onset_ms": 490,
+    "playback": {
+      "frames": 109,
+      "maxQuiet": 0,
+      "minOpen": 0.9163011908531189,
+      "silent": 30,
+      "voiced": 35
+    }
+  },
+  "bones": 91,
+  "draw_calls": 181,
+  "network": "ephemeral-loopback-only",
+  "software_gl": false,
+  "triangles": 698619,
+  "turns": 6,
+  "variant": "tripo"
+}

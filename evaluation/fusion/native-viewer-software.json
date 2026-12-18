@@ -1,0 +1,22 @@
+{
+  "desktop": {
+    "bones": 91,
+    "draw_calls": 180,
+    "fingers": 10,
+    "height": 944,
+    "outgoing": 0,
+    "triangles": 698617,
+    "variant": "tripo",
+    "width": 1440
+  },
+  "mobile": {
+    "bones": 91,
+    "draw_calls": 180,
+    "fingers": 10,
+    "height": 844,
+    "outgoing": 0,
+    "triangles": 698617,
+    "variant": "tripo",
+    "width": 390
+  }
+}

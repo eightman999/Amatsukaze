@@ -1,0 +1,1854 @@
+{
+  "head_sha256": "75b0f54b395fbb4057eabbbe6da0631bb55cb0351a9e7eb58a0d72eb578cddca",
+  "set_sha256": "7be81e59424ea015bd89676828b3f20ac9b99276b648c2ae182f4567eb5c88fa",
+  "arms": {
+    "lexical": {
+      "summary": {
+        "exact": 12,
+        "paraphrase": 0,
+        "unknown": 9,
+        "wrong": 3,
+        "miss": 12,
+        "n": 36
+      },
+      "rows": [
+        {
+          "kind": "exact",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.9998,
+          "margin": 0.7776
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 0,
+          "prediction": null,
+          "score": 0.0654,
+          "margin": 0.0363
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.32,
+          "margin": 0.0571
+        },
+        {
+          "kind": "exact",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9999,
+          "margin": 0.4375
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 1,
+          "prediction": null,
+          "score": 0.0889,
+          "margin": 0.0117
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.6757,
+          "margin": 0.0921
+        },
+        {
+          "kind": "exact",
+          "gold": 2,
+          "prediction": 2,
+          "score": 0.9997,
+          "margin": 0.9808
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.0164,
+          "margin": 0.0004
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.7346,
+          "margin": 0.7157
+        },
+        {
+          "kind": "exact",
+          "gold": 3,
+          "prediction": 3,
+          "score": 1.0,
+          "margin": 0.3494
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 3,
+          "prediction": null,
+          "score": 0.0804,
+          "margin": 0.0377
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.5506,
+          "margin": 0.0293
+        },
+        {
+          "kind": "exact",
+          "gold": 4,
+          "prediction": 4,
+          "score": 1.0,
+          "margin": 0.2514
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 4,
+          "prediction": null,
+          "score": 0.0338,
+          "margin": 0.0017
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.8131,
+          "margin": 0.0262
+        },
+        {
+          "kind": "exact",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9996,
+          "margin": 0.9921
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 5,
+          "prediction": null,
+          "score": 0.1719,
+          "margin": 0.1643
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": 5,
+          "score": 0.9781,
+          "margin": 0.9705
+        },
+        {
+          "kind": "exact",
+          "gold": 6,
+          "prediction": 6,
+          "score": 1.0,
+          "margin": 0.9629
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 6,
+          "prediction": null,
+          "score": 0.0076,
+          "margin": 0.0
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.709,
+          "margin": 0.7014
+        },
+        {
+          "kind": "exact",
+          "gold": 7,
+          "prediction": 7,
+          "score": 1.0,
+          "margin": 0.9924
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 7,
+          "prediction": null,
+          "score": 0.0543,
+          "margin": 0.039
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.6025,
+          "margin": 0.5949
+        },
+        {
+          "kind": "exact",
+          "gold": 8,
+          "prediction": 8,
+          "score": 0.9997,
+          "margin": 0.9921
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.0147,
+          "margin": 0.0071
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0185,
+          "margin": 0.0003
+        },
+        {
+          "kind": "exact",
+          "gold": 9,
+          "prediction": 9,
+          "score": 1.0,
+          "margin": 0.9607
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 9,
+          "prediction": null,
+          "score": 0.2951,
+          "margin": 0.2813
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": 9,
+          "score": 0.8519,
+          "margin": 0.8443
+        },
+        {
+          "kind": "exact",
+          "gold": 10,
+          "prediction": 10,
+          "score": 1.0,
+          "margin": 0.9924
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 10,
+          "prediction": null,
+          "score": 0.1093,
+          "margin": 0.1018
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2695,
+          "margin": 0.2619
+        },
+        {
+          "kind": "exact",
+          "gold": 11,
+          "prediction": 11,
+          "score": 1.0,
+          "margin": 0.9833
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 11,
+          "prediction": null,
+          "score": 0.7406,
+          "margin": 0.7245
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": 11,
+          "score": 0.9447,
+          "margin": 0.928
+        }
+      ]
+    },
+    "miidu": {
+      "summary": {
+        "exact": 10,
+        "paraphrase": 2,
+        "unknown": 10,
+        "wrong": 2,
+        "miss": 12,
+        "n": 36
+      },
+      "rows": [
+        {
+          "kind": "exact",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.975,
+          "margin": 0.5433
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 0,
+          "prediction": null,
+          "score": 0.5474,
+          "margin": 0.4014
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.5365,
+          "margin": 0.1546
+        },
+        {
+          "kind": "exact",
+          "gold": 1,
+          "prediction": null,
+          "score": 0.9924,
+          "margin": 0.1201
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 1,
+          "prediction": null,
+          "score": 0.9079,
+          "margin": 0.1401
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.9706,
+          "margin": 0.0525
+        },
+        {
+          "kind": "exact",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.4109,
+          "margin": 0.4071
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.0007,
+          "margin": 0.0004
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2776,
+          "margin": 0.2688
+        },
+        {
+          "kind": "exact",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.8926,
+          "margin": 0.2577
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 3,
+          "prediction": null,
+          "score": 0.7135,
+          "margin": 0.3438
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.6179,
+          "margin": 0.1541
+        },
+        {
+          "kind": "exact",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.98,
+          "margin": 0.3466
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 4,
+          "prediction": null,
+          "score": 0.2216,
+          "margin": 0.1914
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.7312,
+          "margin": 0.0158
+        },
+        {
+          "kind": "exact",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9236,
+          "margin": 0.9172
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 5,
+          "prediction": null,
+          "score": 0.8102,
+          "margin": 0.8051
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.5289,
+          "margin": 0.5262
+        },
+        {
+          "kind": "exact",
+          "gold": 6,
+          "prediction": 6,
+          "score": 0.9493,
+          "margin": 0.9391
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 6,
+          "prediction": null,
+          "score": 0.0718,
+          "margin": 0.0695
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.71,
+          "margin": 0.6977
+        },
+        {
+          "kind": "exact",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.9852,
+          "margin": 0.924
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 7,
+          "prediction": null,
+          "score": 0.6017,
+          "margin": 0.5858
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1899,
+          "margin": 0.1887
+        },
+        {
+          "kind": "exact",
+          "gold": 8,
+          "prediction": 8,
+          "score": 0.8737,
+          "margin": 0.8294
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.3562,
+          "margin": 0.3179
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1427,
+          "margin": 0.0658
+        },
+        {
+          "kind": "exact",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9498,
+          "margin": 0.9426
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9496,
+          "margin": 0.9434
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": 9,
+          "score": 0.8796,
+          "margin": 0.8706
+        },
+        {
+          "kind": "exact",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.9805,
+          "margin": 0.9745
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 10,
+          "prediction": null,
+          "score": 0.6159,
+          "margin": 0.6109
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2199,
+          "margin": 0.2099
+        },
+        {
+          "kind": "exact",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9801,
+          "margin": 0.9762
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9733,
+          "margin": 0.9616
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": 11,
+          "score": 0.9389,
+          "margin": 0.9363
+        }
+      ]
+    },
+    "miidu_multiview": {
+      "summary": {
+        "exact": 10,
+        "paraphrase": 4,
+        "unknown": 10,
+        "wrong": 2,
+        "miss": 10,
+        "n": 36
+      },
+      "rows": [
+        {
+          "kind": "exact",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.9921,
+          "margin": 0.5664
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.8951,
+          "margin": 0.5653
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.7057,
+          "margin": 0.2108
+        },
+        {
+          "kind": "exact",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9873,
+          "margin": 0.33
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 1,
+          "prediction": null,
+          "score": 0.9477,
+          "margin": 0.1201
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": 1,
+          "score": 0.9227,
+          "margin": 0.1727
+        },
+        {
+          "kind": "exact",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.6298,
+          "margin": 0.625
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.0027,
+          "margin": 0.0
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.427,
+          "margin": 0.4196
+        },
+        {
+          "kind": "exact",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.9615,
+          "margin": 0.1882
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.8518,
+          "margin": 0.358
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.7124,
+          "margin": 0.1527
+        },
+        {
+          "kind": "exact",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.9922,
+          "margin": 0.3806
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 4,
+          "prediction": null,
+          "score": 0.3845,
+          "margin": 0.3316
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.561,
+          "margin": 0.0611
+        },
+        {
+          "kind": "exact",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9059,
+          "margin": 0.9032
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 5,
+          "prediction": null,
+          "score": 0.8442,
+          "margin": 0.8418
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.4059,
+          "margin": 0.4038
+        },
+        {
+          "kind": "exact",
+          "gold": 6,
+          "prediction": 6,
+          "score": 0.9516,
+          "margin": 0.9483
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 6,
+          "prediction": null,
+          "score": 0.0383,
+          "margin": 0.0363
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.4878,
+          "margin": 0.4848
+        },
+        {
+          "kind": "exact",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.9916,
+          "margin": 0.9738
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 7,
+          "prediction": null,
+          "score": 0.6058,
+          "margin": 0.6022
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.3407,
+          "margin": 0.3399
+        },
+        {
+          "kind": "exact",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.6662,
+          "margin": 0.6552
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.2006,
+          "margin": 0.1851
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0225,
+          "margin": 0.0056
+        },
+        {
+          "kind": "exact",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9801,
+          "margin": 0.9746
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9826,
+          "margin": 0.9782
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": 9,
+          "score": 0.9549,
+          "margin": 0.9432
+        },
+        {
+          "kind": "exact",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.9803,
+          "margin": 0.9792
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 10,
+          "prediction": null,
+          "score": 0.6256,
+          "margin": 0.6235
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1407,
+          "margin": 0.1382
+        },
+        {
+          "kind": "exact",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9846,
+          "margin": 0.9823
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9779,
+          "margin": 0.9715
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.8165,
+          "margin": 0.8152
+        }
+      ]
+    },
+    "without_swarm": {
+      "summary": {
+        "exact": 12,
+        "paraphrase": 9,
+        "unknown": 12,
+        "wrong": 0,
+        "miss": 3,
+        "n": 36
+      },
+      "rows": [
+        {
+          "kind": "exact",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.9998,
+          "margin": 0.9822
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.8946,
+          "margin": 0.8844
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2865,
+          "margin": 0.1005
+        },
+        {
+          "kind": "exact",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9991,
+          "margin": 0.9661
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9821,
+          "margin": 0.6481
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.104,
+          "margin": 0.03
+        },
+        {
+          "kind": "exact",
+          "gold": 2,
+          "prediction": 2,
+          "score": 0.9615,
+          "margin": 0.957
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.0018,
+          "margin": 0.0001
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0024,
+          "margin": 0.0021
+        },
+        {
+          "kind": "exact",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.9959,
+          "margin": 0.9721
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.8943,
+          "margin": 0.8686
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.7545,
+          "margin": 0.2872
+        },
+        {
+          "kind": "exact",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.9997,
+          "margin": 0.9701
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.8569,
+          "margin": 0.8544
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0451,
+          "margin": 0.025
+        },
+        {
+          "kind": "exact",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9931,
+          "margin": 0.9906
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9101,
+          "margin": 0.907
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0201,
+          "margin": 0.02
+        },
+        {
+          "kind": "exact",
+          "gold": 6,
+          "prediction": 6,
+          "score": 0.9984,
+          "margin": 0.9976
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 6,
+          "prediction": null,
+          "score": 0.1802,
+          "margin": 0.1789
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0296,
+          "margin": 0.0286
+        },
+        {
+          "kind": "exact",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.9998,
+          "margin": 0.9984
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.9421,
+          "margin": 0.9411
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.023,
+          "margin": 0.0227
+        },
+        {
+          "kind": "exact",
+          "gold": 8,
+          "prediction": 8,
+          "score": 0.9754,
+          "margin": 0.97
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.2006,
+          "margin": 0.1958
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0187,
+          "margin": 0.0119
+        },
+        {
+          "kind": "exact",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9992,
+          "margin": 0.998
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9846,
+          "margin": 0.9802
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.9045,
+          "margin": 0.8939
+        },
+        {
+          "kind": "exact",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.9967,
+          "margin": 0.9949
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.7885,
+          "margin": 0.7866
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2353,
+          "margin": 0.2311
+        },
+        {
+          "kind": "exact",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9988,
+          "margin": 0.9965
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9923,
+          "margin": 0.9631
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1407,
+          "margin": 0.1393
+        }
+      ]
+    },
+    "without_babelea": {
+      "summary": {
+        "exact": 12,
+        "paraphrase": 9,
+        "unknown": 12,
+        "wrong": 0,
+        "miss": 3,
+        "n": 36
+      },
+      "rows": [
+        {
+          "kind": "exact",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.9999,
+          "margin": 0.9588
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.9474,
+          "margin": 0.9254
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.6978,
+          "margin": 0.3134
+        },
+        {
+          "kind": "exact",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9998,
+          "margin": 0.9187
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9934,
+          "margin": 0.8561
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.4112,
+          "margin": 0.3033
+        },
+        {
+          "kind": "exact",
+          "gold": 2,
+          "prediction": 2,
+          "score": 0.9823,
+          "margin": 0.9781
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.0026,
+          "margin": 0.0007
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0113,
+          "margin": 0.0109
+        },
+        {
+          "kind": "exact",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.9995,
+          "margin": 0.926
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.9547,
+          "margin": 0.9253
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.7841,
+          "margin": 0.1414
+        },
+        {
+          "kind": "exact",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.9999,
+          "margin": 0.9306
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.6655,
+          "margin": 0.6633
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0502,
+          "margin": 0.0069
+        },
+        {
+          "kind": "exact",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.996,
+          "margin": 0.992
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9133,
+          "margin": 0.9086
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0378,
+          "margin": 0.0376
+        },
+        {
+          "kind": "exact",
+          "gold": 6,
+          "prediction": 6,
+          "score": 0.9997,
+          "margin": 0.9986
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 6,
+          "prediction": null,
+          "score": 0.218,
+          "margin": 0.2163
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0316,
+          "margin": 0.0305
+        },
+        {
+          "kind": "exact",
+          "gold": 7,
+          "prediction": 7,
+          "score": 1.0,
+          "margin": 0.9987
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.861,
+          "margin": 0.8601
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0186,
+          "margin": 0.0182
+        },
+        {
+          "kind": "exact",
+          "gold": 8,
+          "prediction": 8,
+          "score": 0.9854,
+          "margin": 0.9796
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.2855,
+          "margin": 0.28
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0265,
+          "margin": 0.0243
+        },
+        {
+          "kind": "exact",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9998,
+          "margin": 0.9985
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9812,
+          "margin": 0.9769
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.9525,
+          "margin": 0.9418
+        },
+        {
+          "kind": "exact",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.9993,
+          "margin": 0.9968
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.6818,
+          "margin": 0.6798
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1985,
+          "margin": 0.1947
+        },
+        {
+          "kind": "exact",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9995,
+          "margin": 0.9977
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9937,
+          "margin": 0.9776
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2137,
+          "margin": 0.2121
+        }
+      ]
+    },
+    "without_miidu": {
+      "summary": {
+        "exact": 12,
+        "paraphrase": 3,
+        "unknown": 12,
+        "wrong": 0,
+        "miss": 9,
+        "n": 36
+      },
+      "rows": [
+        {
+          "kind": "exact",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.9996,
+          "margin": 0.8935
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 0,
+          "prediction": null,
+          "score": 0.0708,
+          "margin": 0.0199
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0143,
+          "margin": 0.0071
+        },
+        {
+          "kind": "exact",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9999,
+          "margin": 0.9876
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 1,
+          "prediction": null,
+          "score": 0.5372,
+          "margin": 0.5006
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0493,
+          "margin": 0.0371
+        },
+        {
+          "kind": "exact",
+          "gold": 2,
+          "prediction": 2,
+          "score": 0.9983,
+          "margin": 0.9882
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.0154,
+          "margin": 0.0036
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0089,
+          "margin": 0.0029
+        },
+        {
+          "kind": "exact",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.9956,
+          "margin": 0.9567
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 3,
+          "prediction": null,
+          "score": 0.0541,
+          "margin": 0.0007
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.4643,
+          "margin": 0.3301
+        },
+        {
+          "kind": "exact",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.9999,
+          "margin": 0.9888
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.703,
+          "margin": 0.6904
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0727,
+          "margin": 0.0516
+        },
+        {
+          "kind": "exact",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9987,
+          "margin": 0.9867
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 5,
+          "prediction": null,
+          "score": 0.3619,
+          "margin": 0.3541
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1629,
+          "margin": 0.1618
+        },
+        {
+          "kind": "exact",
+          "gold": 6,
+          "prediction": 6,
+          "score": 0.9999,
+          "margin": 0.9873
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 6,
+          "prediction": null,
+          "score": 0.0383,
+          "margin": 0.0249
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0554,
+          "margin": 0.0429
+        },
+        {
+          "kind": "exact",
+          "gold": 7,
+          "prediction": 7,
+          "score": 1.0,
+          "margin": 0.9864
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.7703,
+          "margin": 0.7549
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0743,
+          "margin": 0.0583
+        },
+        {
+          "kind": "exact",
+          "gold": 8,
+          "prediction": 8,
+          "score": 0.9987,
+          "margin": 0.9633
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.0507,
+          "margin": 0.038
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0486,
+          "margin": 0.0058
+        },
+        {
+          "kind": "exact",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9999,
+          "margin": 0.9921
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 9,
+          "prediction": null,
+          "score": 0.3867,
+          "margin": 0.3745
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.4416,
+          "margin": 0.431
+        },
+        {
+          "kind": "exact",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.9992,
+          "margin": 0.9896
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 10,
+          "prediction": null,
+          "score": 0.2561,
+          "margin": 0.2474
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2652,
+          "margin": 0.2573
+        },
+        {
+          "kind": "exact",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.999,
+          "margin": 0.992
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.8683,
+          "margin": 0.675
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1078,
+          "margin": 0.0723
+        }
+      ]
+    },
+    "fusion": {
+      "summary": {
+        "exact": 12,
+        "paraphrase": 9,
+        "unknown": 12,
+        "wrong": 0,
+        "miss": 3,
+        "n": 36
+      },
+      "rows": [
+        {
+          "kind": "exact",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.9998,
+          "margin": 0.9713
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 0,
+          "prediction": 0,
+          "score": 0.8807,
+          "margin": 0.866
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.3644,
+          "margin": 0.238
+        },
+        {
+          "kind": "exact",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9996,
+          "margin": 0.9647
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 1,
+          "prediction": 1,
+          "score": 0.9923,
+          "margin": 0.7403
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1897,
+          "margin": 0.1074
+        },
+        {
+          "kind": "exact",
+          "gold": 2,
+          "prediction": 2,
+          "score": 0.9764,
+          "margin": 0.9722
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 2,
+          "prediction": null,
+          "score": 0.0023,
+          "margin": 0.0001
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0017,
+          "margin": 0.0014
+        },
+        {
+          "kind": "exact",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.9942,
+          "margin": 0.9799
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 3,
+          "prediction": 3,
+          "score": 0.8864,
+          "margin": 0.8697
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.8002,
+          "margin": 0.3227
+        },
+        {
+          "kind": "exact",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.9998,
+          "margin": 0.9715
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 4,
+          "prediction": 4,
+          "score": 0.8479,
+          "margin": 0.846
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0405,
+          "margin": 0.0239
+        },
+        {
+          "kind": "exact",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9943,
+          "margin": 0.9901
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 5,
+          "prediction": 5,
+          "score": 0.9401,
+          "margin": 0.9353
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0199,
+          "margin": 0.0197
+        },
+        {
+          "kind": "exact",
+          "gold": 6,
+          "prediction": 6,
+          "score": 0.9989,
+          "margin": 0.9978
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 6,
+          "prediction": null,
+          "score": 0.193,
+          "margin": 0.1913
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0266,
+          "margin": 0.0255
+        },
+        {
+          "kind": "exact",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.9998,
+          "margin": 0.9984
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 7,
+          "prediction": 7,
+          "score": 0.9368,
+          "margin": 0.9361
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0235,
+          "margin": 0.0231
+        },
+        {
+          "kind": "exact",
+          "gold": 8,
+          "prediction": 8,
+          "score": 0.9764,
+          "margin": 0.9707
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 8,
+          "prediction": null,
+          "score": 0.1997,
+          "margin": 0.194
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.0253,
+          "margin": 0.0171
+        },
+        {
+          "kind": "exact",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9993,
+          "margin": 0.9981
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 9,
+          "prediction": 9,
+          "score": 0.9839,
+          "margin": 0.9798
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.9197,
+          "margin": 0.9092
+        },
+        {
+          "kind": "exact",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.9976,
+          "margin": 0.995
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 10,
+          "prediction": 10,
+          "score": 0.7939,
+          "margin": 0.7919
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.2618,
+          "margin": 0.2581
+        },
+        {
+          "kind": "exact",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9987,
+          "margin": 0.9971
+        },
+        {
+          "kind": "paraphrase",
+          "gold": 11,
+          "prediction": 11,
+          "score": 0.9909,
+          "margin": 0.9641
+        },
+        {
+          "kind": "unknown",
+          "gold": null,
+          "prediction": null,
+          "score": 0.1231,
+          "margin": 0.1213
+        }
+      ]
+    }
+  }
+}

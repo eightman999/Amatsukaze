@@ -1,0 +1,49 @@
+{
+  "akebono": {
+    "chat": {
+      "coreml_steps": 6,
+      "stop": "eos",
+      "tokens": 5
+    },
+    "max_abs_logit_difference": 0.2863731384277344,
+    "median_rpc_us": 9217,
+    "n": 32,
+    "reply": "おはようございます。",
+    "top1": 32
+  },
+  "jev": {
+    "post": {
+      "needs_correction": [
+        "false",
+        0.533
+      ],
+      "next_action": [
+        "correction",
+        0.457
+      ]
+    },
+    "pre": {
+      "complexity": [
+        "0",
+        0.32
+      ],
+      "tool_needed": [
+        "false",
+        0.518
+      ]
+    }
+  },
+  "long_miidu": {
+    "bytes": 1428,
+    "norm": 1.0
+  },
+  "r0": {
+    "accepted_after_erasure": 0,
+    "correct": 60,
+    "trials": 60
+  },
+  "startup": {
+    "coreml_cache": "reused",
+    "models_ms": 1372
+  }
+}

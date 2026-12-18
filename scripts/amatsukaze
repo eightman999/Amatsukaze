@@ -1,0 +1,20 @@
+#!/bin/bash
+# Thin Finder / terminal entry. The Rust binary owns setup, the models and tests.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export CARGO_TARGET_DIR="$PWD/target"
+if [[ ${1:-} == --test ]]; then
+    shift
+    exec cargo test --locked --offline -p kamimusuhi-statements -p amatsukaze "$@"
+fi
+build_args=(build --locked --quiet)
+if [[ ${1:-} != --prepare ]]; then build_args+=(--offline); fi
+packages=(-p amatsukaze --bin amatsukaze)
+case "${1:-}" in
+    --check*|--help|-h|--ci|--verify-writer|--verify-models|--fit|--calibrate|--study|--evaluate|--stage-axiom|--viewer-check|--avatar-*) ;;
+    *) packages+=(-p kamimusuhi-resident --bin kamimusuhi -p kamimusuhi-runtime --bin kamimusuhi-runtime) ;;
+esac
+cargo "${build_args[@]}" "${packages[@]}"
+exec "$CARGO_TARGET_DIR/debug/amatsukaze" "$@"

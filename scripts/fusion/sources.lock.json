@@ -1,0 +1,30 @@
+{
+  "Babelea": {
+    "repo": "Babelea/Babelea",
+    "revision": "d33fdc9adb061944f1ca6111b4b2066a137d6516",
+    "sha256": "88665955352c5e3d5c643f41bfc1223fb6cbb48be7b0344ecd871acfa37fe7ee"
+  },
+  "adaptive-local-ci": {
+    "repo": "RNA4219/adaptive-local-ci",
+    "revision": "7eede35b8667d44de113be796315639dac4b9951",
+    "sha256": "3669f92d74c9e87e3b846b8a029ec7d94b568a477f65e429764f4ac1589eaac1"
+  },
+  "Miidu-Embedding-v0.1": {
+    "repo": "Natutubaki/Miidu-Embedding-v0.1",
+    "revision": "9a3ce276fa044655e56edda1ccc220c2d9dc2d7aceae937afc6d7a0f6c016d46",
+    "sha256": "ca91519d9517f43604c3c4285dcd1643ac05bf1ecd57cdaea262eac421f9aba9"
+  },
+  "minidora": {
+    "runtime": "7e5c756d8f735f81f6c7684f0ab062291401323e",
+    "sha256": "5e795aa0798a65f8213c7e408916cda4ec2ab10bb2de8c584b6b94b0223862ce"
+  },
+  "writer": {
+    "repo": "unsloth/Qwen3.5-4B-GGUF",
+    "file": "Qwen3.5-4B-Q4_K_M.gguf",
+    "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "llama_cpp": "171527522"
+  },
+  "jev": {
+    "runtime": "661c9f6b97ad71269d090aaa5f3e0951f5468637"
+  }
+}

@@ -1,0 +1,1386 @@
+{
+  "audit": {
+    "rows": [
+      {
+        "base": null,
+        "gold": 0,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 0,
+        "gold": 0,
+        "prediction": null,
+        "support": 0.026742238035660552
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 1,
+        "gold": 1,
+        "prediction": 1,
+        "support": 0.9960684675097541
+      },
+      {
+        "base": 1,
+        "gold": 1,
+        "prediction": 1,
+        "support": 0.09831623403757274
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 2,
+        "gold": 2,
+        "prediction": 2,
+        "support": 0.9996197683546971
+      },
+      {
+        "base": 2,
+        "gold": 2,
+        "prediction": 2,
+        "support": 0.036211060042443656
+      },
+      {
+        "base": 2,
+        "gold": null,
+        "prediction": 2,
+        "support": 0.1691304352851172
+      },
+      {
+        "base": 3,
+        "gold": 3,
+        "prediction": 3,
+        "support": 0.9994206105938463
+      },
+      {
+        "base": null,
+        "gold": 3,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.999454785207203
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.999459499467451
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": 5,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": 5,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 6,
+        "gold": 6,
+        "prediction": 6,
+        "support": 0.9994279140854369
+      },
+      {
+        "base": 6,
+        "gold": 6,
+        "prediction": 6,
+        "support": 0.9039564215357961
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 7,
+        "gold": 7,
+        "prediction": 7,
+        "support": 0.9996277454220671
+      },
+      {
+        "base": 7,
+        "gold": 7,
+        "prediction": 7,
+        "support": 0.3626389584999044
+      },
+      {
+        "base": 7,
+        "gold": null,
+        "prediction": 7,
+        "support": 0.9791733312164778
+      },
+      {
+        "base": null,
+        "gold": 8,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": 8,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 9,
+        "gold": 9,
+        "prediction": 9,
+        "support": 0.9994731793127327
+      },
+      {
+        "base": 9,
+        "gold": 9,
+        "prediction": 9,
+        "support": 0.4351629501758799
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.9984595590375173
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.9692041902795423
+      },
+      {
+        "base": 10,
+        "gold": null,
+        "prediction": null,
+        "support": 0.0016953794280802537
+      },
+      {
+        "base": 11,
+        "gold": 11,
+        "prediction": 11,
+        "support": 0.9980726655461056
+      },
+      {
+        "base": null,
+        "gold": 11,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 11,
+        "gold": null,
+        "prediction": null,
+        "support": 0.0013910035884754453
+      },
+      {
+        "base": 12,
+        "gold": 12,
+        "prediction": 12,
+        "support": 0.999902406304859
+      },
+      {
+        "base": 12,
+        "gold": 12,
+        "prediction": 12,
+        "support": 0.8606566969755306
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 13,
+        "gold": 13,
+        "prediction": 13,
+        "support": 0.9998777788006274
+      },
+      {
+        "base": 13,
+        "gold": 13,
+        "prediction": 13,
+        "support": 0.7022969479085452
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 14,
+        "gold": 14,
+        "prediction": 14,
+        "support": 0.9995304236260947
+      },
+      {
+        "base": 14,
+        "gold": 14,
+        "prediction": 14,
+        "support": 0.878520484307697
+      },
+      {
+        "base": 14,
+        "gold": null,
+        "prediction": null,
+        "support": 0.02194077241769246
+      },
+      {
+        "base": 15,
+        "gold": 15,
+        "prediction": 15,
+        "support": 0.9999069923524581
+      },
+      {
+        "base": null,
+        "gold": 15,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 15,
+        "gold": null,
+        "prediction": null,
+        "support": 0.005513398136610138
+      },
+      {
+        "base": 16,
+        "gold": 16,
+        "prediction": 16,
+        "support": 0.9999216646649955
+      },
+      {
+        "base": 16,
+        "gold": 16,
+        "prediction": 16,
+        "support": 0.9966259476840802
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 17,
+        "gold": 17,
+        "prediction": 17,
+        "support": 0.9999020703270014
+      },
+      {
+        "base": 17,
+        "gold": 17,
+        "prediction": 17,
+        "support": 0.9675211404489144
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 18,
+        "gold": 18,
+        "prediction": 18,
+        "support": 0.9997940919635762
+      },
+      {
+        "base": 18,
+        "gold": 18,
+        "prediction": 18,
+        "support": 0.9599738453291341
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 19,
+        "gold": 19,
+        "prediction": 19,
+        "support": 0.9987016988996779
+      },
+      {
+        "base": 19,
+        "gold": 19,
+        "prediction": null,
+        "support": 0.03976984986057486
+      },
+      {
+        "base": 19,
+        "gold": null,
+        "prediction": null,
+        "support": 0.009315797983334593
+      },
+      {
+        "base": null,
+        "gold": 20,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": 20,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 21,
+        "gold": 21,
+        "prediction": 21,
+        "support": 0.9995376739258738
+      },
+      {
+        "base": 21,
+        "gold": 21,
+        "prediction": 21,
+        "support": 0.9894197271558874
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 22,
+        "gold": 22,
+        "prediction": 22,
+        "support": 0.9994770040594283
+      },
+      {
+        "base": 22,
+        "gold": 22,
+        "prediction": 22,
+        "support": 0.7601416851494843
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 23,
+        "gold": 23,
+        "prediction": 23,
+        "support": 0.9998324651933178
+      },
+      {
+        "base": 23,
+        "gold": 23,
+        "prediction": 23,
+        "support": 0.9830793053543587
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      }
+    ],
+    "standalone_gate": {
+      "exact": 20,
+      "false_accept": 1,
+      "miss": 17,
+      "n": 72,
+      "paraphrase": 11,
+      "unknown": 23,
+      "wrong": 1
+    },
+    "summary": {
+      "exact": 20,
+      "false_accept": 2,
+      "miss": 12,
+      "n": 72,
+      "paraphrase": 16,
+      "unknown": 22,
+      "wrong": 2
+    }
+  },
+  "blind": {
+    "rows": [
+      {
+        "base": 0,
+        "gold": 0,
+        "prediction": 0,
+        "support": 0.9496937943878374
+      },
+      {
+        "base": 0,
+        "gold": 0,
+        "prediction": null,
+        "support": 0.0020904237715583104
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 1,
+        "gold": 1,
+        "prediction": 1,
+        "support": 0.9953641294623348
+      },
+      {
+        "base": 1,
+        "gold": 1,
+        "prediction": 1,
+        "support": 0.14637189656447336
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 2,
+        "gold": 2,
+        "prediction": 2,
+        "support": 0.9943162223785162
+      },
+      {
+        "base": 2,
+        "gold": 2,
+        "prediction": 2,
+        "support": 0.893065819586278
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 3,
+        "gold": 3,
+        "prediction": 3,
+        "support": 0.9516213371191228
+      },
+      {
+        "base": null,
+        "gold": 3,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.9942399829246747
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.07933126410520609
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 5,
+        "gold": 5,
+        "prediction": 5,
+        "support": 0.9797495576907824
+      },
+      {
+        "base": 5,
+        "gold": 5,
+        "prediction": 5,
+        "support": 0.18241064271705767
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 6,
+        "gold": 6,
+        "prediction": 6,
+        "support": 0.8972270632468226
+      },
+      {
+        "base": null,
+        "gold": 6,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 7,
+        "gold": 7,
+        "prediction": 7,
+        "support": 0.9921577241542536
+      },
+      {
+        "base": 7,
+        "gold": 7,
+        "prediction": null,
+        "support": 0.01882136612673846
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 8,
+        "gold": 8,
+        "prediction": 8,
+        "support": 0.9934381695518073
+      },
+      {
+        "base": 8,
+        "gold": 8,
+        "prediction": null,
+        "support": 0.10530351780676801
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 9,
+        "gold": 9,
+        "prediction": 9,
+        "support": 0.9992940988063055
+      },
+      {
+        "base": null,
+        "gold": 9,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.9993701183454305
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.2285517241693017
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 11,
+        "gold": 11,
+        "prediction": 11,
+        "support": 0.9981612953309553
+      },
+      {
+        "base": 11,
+        "gold": 11,
+        "prediction": 11,
+        "support": 0.37230492005495736
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      }
+    ],
+    "standalone_gate": {
+      "exact": 12,
+      "false_accept": 0,
+      "miss": 11,
+      "n": 36,
+      "paraphrase": 1,
+      "unknown": 12,
+      "wrong": 0
+    },
+    "summary": {
+      "exact": 12,
+      "false_accept": 0,
+      "miss": 6,
+      "n": 36,
+      "paraphrase": 6,
+      "unknown": 12,
+      "wrong": 0
+    }
+  },
+  "external": {
+    "rows": [
+      {
+        "base": 0,
+        "gold": 0,
+        "prediction": 0,
+        "support": 0.9999221801136919
+      },
+      {
+        "base": 0,
+        "gold": 0,
+        "prediction": 0,
+        "support": 0.25344981756052865
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": 1,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 1,
+        "gold": 1,
+        "prediction": null,
+        "support": 0.10905368977916714
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 2,
+        "gold": 2,
+        "prediction": 2,
+        "support": 0.9999545649708615
+      },
+      {
+        "base": 2,
+        "gold": 2,
+        "prediction": 2,
+        "support": 0.9129572803148465
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 3,
+        "gold": 3,
+        "prediction": 3,
+        "support": 0.9998523497486527
+      },
+      {
+        "base": null,
+        "gold": 3,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.9997522014564264
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.35074735720154976
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 5,
+        "gold": 5,
+        "prediction": 5,
+        "support": 0.9994709697508547
+      },
+      {
+        "base": 5,
+        "gold": 5,
+        "prediction": 5,
+        "support": 0.5756126569698015
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 6,
+        "gold": 6,
+        "prediction": 6,
+        "support": 0.9999680330094382
+      },
+      {
+        "base": 6,
+        "gold": 6,
+        "prediction": 6,
+        "support": 0.9997751477728566
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 7,
+        "gold": 7,
+        "prediction": 7,
+        "support": 0.9997776690952705
+      },
+      {
+        "base": null,
+        "gold": 7,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 8,
+        "gold": 8,
+        "prediction": 8,
+        "support": 0.9998520018711481
+      },
+      {
+        "base": null,
+        "gold": 8,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 9,
+        "gold": 9,
+        "prediction": 9,
+        "support": 0.9999118328829782
+      },
+      {
+        "base": 9,
+        "gold": 9,
+        "prediction": 9,
+        "support": 0.9564722474031674
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.9999593266056358
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.9733686691516436
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 11,
+        "gold": 11,
+        "prediction": 11,
+        "support": 0.9988249538982058
+      },
+      {
+        "base": 11,
+        "gold": 11,
+        "prediction": 11,
+        "support": 0.8925382403978955
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 12,
+        "gold": 12,
+        "prediction": 12,
+        "support": 0.9947056138696675
+      },
+      {
+        "base": 12,
+        "gold": 12,
+        "prediction": 12,
+        "support": 0.8623137568217932
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 13,
+        "gold": 13,
+        "prediction": 13,
+        "support": 0.9967623228949966
+      },
+      {
+        "base": 13,
+        "gold": 13,
+        "prediction": 13,
+        "support": 0.9921865661521285
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 14,
+        "gold": 14,
+        "prediction": 14,
+        "support": 0.998299326972742
+      },
+      {
+        "base": 14,
+        "gold": 14,
+        "prediction": 14,
+        "support": 0.9921076945008248
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 15,
+        "gold": 15,
+        "prediction": 15,
+        "support": 0.9992602765690339
+      },
+      {
+        "base": 15,
+        "gold": 15,
+        "prediction": 15,
+        "support": 0.9812329283895247
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 16,
+        "gold": 16,
+        "prediction": 16,
+        "support": 0.9879723585561276
+      },
+      {
+        "base": 16,
+        "gold": 16,
+        "prediction": 16,
+        "support": 0.9311638853733827
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 17,
+        "gold": 17,
+        "prediction": 17,
+        "support": 0.9969292318277343
+      },
+      {
+        "base": 17,
+        "gold": 17,
+        "prediction": 17,
+        "support": 0.9908583608195907
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 18,
+        "gold": 18,
+        "prediction": 18,
+        "support": 0.9898586134176003
+      },
+      {
+        "base": 18,
+        "gold": 18,
+        "prediction": 18,
+        "support": 0.946838825575257
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 19,
+        "gold": 19,
+        "prediction": 19,
+        "support": 0.9995095773315681
+      },
+      {
+        "base": 19,
+        "gold": 19,
+        "prediction": 19,
+        "support": 0.9968020844489874
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 20,
+        "gold": 20,
+        "prediction": 20,
+        "support": 0.9968216962096159
+      },
+      {
+        "base": 20,
+        "gold": 20,
+        "prediction": 20,
+        "support": 0.9494876820095992
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 21,
+        "gold": 21,
+        "prediction": 21,
+        "support": 0.9983160164397433
+      },
+      {
+        "base": 21,
+        "gold": 21,
+        "prediction": 21,
+        "support": 0.9763751298153412
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 22,
+        "gold": 22,
+        "prediction": 22,
+        "support": 0.993297676683232
+      },
+      {
+        "base": 22,
+        "gold": 22,
+        "prediction": 22,
+        "support": 0.9775131152088181
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 23,
+        "gold": 23,
+        "prediction": 23,
+        "support": 0.9992116615958627
+      },
+      {
+        "base": 23,
+        "gold": 23,
+        "prediction": 23,
+        "support": 0.9678565157680438
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      }
+    ],
+    "standalone_gate": {
+      "exact": 23,
+      "false_accept": 0,
+      "miss": 8,
+      "n": 72,
+      "paraphrase": 17,
+      "unknown": 24,
+      "wrong": 0
+    },
+    "summary": {
+      "exact": 23,
+      "false_accept": 0,
+      "miss": 5,
+      "n": 72,
+      "paraphrase": 20,
+      "unknown": 24,
+      "wrong": 0
+    }
+  },
+  "heldout": {
+    "rows": [
+      {
+        "base": 0,
+        "gold": 0,
+        "prediction": 0,
+        "support": 0.9991498516234737
+      },
+      {
+        "base": 0,
+        "gold": 0,
+        "prediction": 0,
+        "support": 0.10248518417775349
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 1,
+        "gold": 1,
+        "prediction": 1,
+        "support": 0.9835373768783423
+      },
+      {
+        "base": 1,
+        "gold": 1,
+        "prediction": 1,
+        "support": 0.22364771945166878
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 2,
+        "gold": 2,
+        "prediction": 2,
+        "support": 0.9907528656467802
+      },
+      {
+        "base": null,
+        "gold": 2,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 3,
+        "gold": 3,
+        "prediction": 3,
+        "support": 0.9957536794069022
+      },
+      {
+        "base": 3,
+        "gold": 3,
+        "prediction": 3,
+        "support": 0.5928707037939274
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.9944589606877975
+      },
+      {
+        "base": 4,
+        "gold": 4,
+        "prediction": 4,
+        "support": 0.15628355286097378
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 5,
+        "gold": 5,
+        "prediction": 5,
+        "support": 0.9603957079547025
+      },
+      {
+        "base": 5,
+        "gold": 5,
+        "prediction": 5,
+        "support": 0.09862332038174162
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 6,
+        "gold": 6,
+        "prediction": 6,
+        "support": 0.9939033509211012
+      },
+      {
+        "base": null,
+        "gold": 6,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 7,
+        "gold": 7,
+        "prediction": 7,
+        "support": 0.9993550143665892
+      },
+      {
+        "base": 7,
+        "gold": 7,
+        "prediction": 7,
+        "support": 0.8969487552088633
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 8,
+        "gold": 8,
+        "prediction": 8,
+        "support": 0.9839344867593034
+      },
+      {
+        "base": 8,
+        "gold": 8,
+        "prediction": null,
+        "support": 0.021626463484166265
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 9,
+        "gold": 9,
+        "prediction": 9,
+        "support": 0.9952591512497897
+      },
+      {
+        "base": 9,
+        "gold": 9,
+        "prediction": 9,
+        "support": 0.9439978210056043
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.9973049889555871
+      },
+      {
+        "base": 10,
+        "gold": 10,
+        "prediction": 10,
+        "support": 0.9709694787048927
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      },
+      {
+        "base": 11,
+        "gold": 11,
+        "prediction": 11,
+        "support": 0.9981358689824433
+      },
+      {
+        "base": 11,
+        "gold": 11,
+        "prediction": 11,
+        "support": 0.878989041307936
+      },
+      {
+        "base": null,
+        "gold": null,
+        "prediction": null,
+        "support": null
+      }
+    ],
+    "standalone_gate": {
+      "exact": 12,
+      "false_accept": 0,
+      "miss": 8,
+      "n": 36,
+      "paraphrase": 4,
+      "unknown": 12,
+      "wrong": 0
+    },
+    "summary": {
+      "exact": 12,
+      "false_accept": 0,
+      "miss": 3,
+      "n": 36,
+      "paraphrase": 9,
+      "unknown": 12,
+      "wrong": 0
+    }
+  }
+}

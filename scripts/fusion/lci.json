@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "project_name": "amatsukaze",
+  "trusted": false,
+  "budgets": {
+    "max_parallel_jobs": 1,
+    "max_ram_mb": 4096,
+    "min_free_disk_mb": 1024,
+    "max_cache_mb": 16,
+    "max_journal_mb": 8,
+    "default_timeout_ms": 180000
+  },
+  "global_invalidate_paths": [
+    "scripts/fusion/lci.json",
+    "Cargo.lock",
+    "Cargo.toml"
+  ],
+  "modules": [
+    {
+      "id": "fusion",
+      "path": "crates/amatsukaze",
+      "language": "rust",
+      "deps": [
+        "local"
+      ],
+      "dep_confidence": "known",
+      "lockfiles": [],
+      "build_files": []
+    },
+    {
+      "id": "resident",
+      "path": "crates/kamimusuhi-resident",
+      "language": "rust",
+      "deps": [
+        "avatar",
+        "fusion",
+        "runtime"
+      ],
+      "dep_confidence": "known",
+      "lockfiles": [],
+      "build_files": []
+    },
+    {
+      "id": "avatar",
+      "path": "deploy/resident/dashboard",
+      "language": "javascript",
+      "deps": [],
+      "dep_confidence": "known",
+      "lockfiles": [],
+      "build_files": []
+    },
+    {
+      "id": "rig",
+      "path": "scripts/mio_humanoit",
+      "language": "javascript",
+      "deps": [
+        "avatar"
+      ],
+      "dep_confidence": "known",
+      "lockfiles": [],
+      "build_files": []
+    },
+    {
+      "id": "runtime",
+      "path": "crates/kamimusuhi-runtime",
+      "language": "rust",
+      "deps": [],
+      "dep_confidence": "known",
+      "lockfiles": [],
+      "build_files": []
+    },
+    {
+      "id": "local",
+      "path": "crates/kamimusuhi-local",
+      "language": "rust",
+      "deps": [],
+      "dep_confidence": "known",
+      "lockfiles": [],
+      "build_files": []
+    }
+  ],
+  "tasks": [
+    {
+      "id": "fusion:check",
+      "module": "fusion",
+      "category": "unit",
+      "command": "scripts/amatsukaze --test",
+      "workdir": ".",
+      "deps": [],
+      "mandatory": true,
+      "tier": 1,
+      "cache_policy": "hermetic_deterministic",
+      "supported_os": [
+        "macos"
+      ],
+      "est_ms": 7000,
+      "est_ram_mb": 1200,
+      "env_inputs": []
+    },
+    {
+      "id": "resident:check",
+      "module": "resident",
+      "category": "unit",
+      "command": "cargo test --locked -p kamimusuhi-resident --lib mio_",
+      "workdir": ".",
+      "deps": [],
+      "mandatory": true,
+      "tier": 1,
+      "cache_policy": "hermetic_deterministic",
+      "supported_os": [
+        "macos"
+      ],
+      "est_ms": 25000,
+      "est_ram_mb": 2048,
+      "env_inputs": []
+    },
+    {
+      "id": "avatar:check",
+      "module": "avatar",
+      "category": "unit",
+      "command": "node --check deploy/resident/dashboard/assets/mio/humanoit.js",
+      "workdir": ".",
+      "deps": [],
+      "mandatory": true,
+      "tier": 1,
+      "cache_policy": "hermetic_deterministic",
+      "supported_os": [
+        "macos"
+      ],
+      "est_ms": 500,
+      "est_ram_mb": 300,
+      "env_inputs": []
+    },
+    {
+      "id": "rig:check",
+      "module": "rig",
+      "category": "integration",
+      "command": "scripts/amatsukaze --ui-check",
+      "workdir": ".",
+      "deps": [],
+      "mandatory": true,
+      "tier": 1,
+      "cache_policy": "hermetic_deterministic",
+      "supported_os": [
+        "macos"
+      ],
+      "est_ms": 90000,
+      "est_ram_mb": 3400,
+      "env_inputs": []
+    },
+    {
+      "id": "runtime:check",
+      "module": "runtime",
+      "category": "unit",
+      "command": "cargo test --locked -p kamimusuhi-runtime --lib dialogue_recall",
+      "workdir": ".",
+      "deps": [],
+      "mandatory": true,
+      "tier": 1,
+      "cache_policy": "hermetic_deterministic",
+      "supported_os": [
+        "macos"
+      ],
+      "est_ms": 25000,
+      "est_ram_mb": 2048,
+      "env_inputs": []
+    },
+    {
+      "id": "local:check",
+      "module": "local",
+      "category": "unit",
+      "command": "cargo test --locked -p kamimusuhi-local",
+      "workdir": ".",
+      "deps": [],
+      "mandatory": true,
+      "tier": 1,
+      "cache_policy": "hermetic_deterministic",
+      "supported_os": [
+        "macos"
+      ],
+      "est_ms": 7000,
+      "est_ram_mb": 1200,
+      "env_inputs": []
+    }
+  ]
+}

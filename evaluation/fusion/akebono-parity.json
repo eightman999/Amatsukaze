@@ -1,0 +1,12 @@
+{
+  "package_sha256": "9e207a94f8904dbb3d09d02edc6816ae2870e4586036abcba414e1af2f682f92",
+  "reference_revision": "52007de8eb429f343b9f5b034e6628d65c14a162",
+  "preferred_operations": {
+    "MLCPUComputeDevice": 7,
+    "MLNeuralEngineComputeDevice": 332
+  },
+  "next_token_agreement": 32,
+  "n": 32,
+  "max_abs_logit_delta": 0.28635311126708984,
+  "median_ms": 5.052
+}

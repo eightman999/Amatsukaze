@@ -1,0 +1,232 @@
+{
+  "backends": "Mac+AXIOM",
+  "checks": [
+    {
+      "ms": 126,
+      "route": "acknowledge"
+    },
+    {
+      "ms": 52,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 319,
+      "retrieval": {
+        "gap": 0.998189572648028,
+        "lane": "history",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.998189572648028,
+        "support": 0.9990098671542255
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 50,
+      "route": "acknowledge"
+    },
+    {
+      "ms": 288,
+      "retrieval": {
+        "gap": 0.9922893458683281,
+        "lane": "history",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.9922893458683281,
+        "support": 0.9978268833567774
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 287,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 1,
+        "reason": "different_attribute",
+        "score": 0.0015994471391484644
+      },
+      "route": "abstain"
+    },
+    {
+      "akebono": {
+        "coreml_steps": 6,
+        "stop": "eos",
+        "tokens": 5
+      },
+      "ms": 81,
+      "route": "akebono"
+    },
+    {
+      "ms": 310,
+      "route": "swarm_edit"
+    },
+    {
+      "ms": 45,
+      "route": "code_example"
+    },
+    {
+      "ms": 50,
+      "route": "code_example"
+    },
+    {
+      "ms": 53,
+      "route": "code_example"
+    },
+    {
+      "ms": 49,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "text"
+    },
+    {
+      "ms": 50,
+      "route": "notes"
+    },
+    {
+      "ms": 68,
+      "review": {
+        "findings": 2,
+        "language": "rust",
+        "lines": 5,
+        "syntax": true
+      },
+      "route": "static_review"
+    },
+    {
+      "ms": 62,
+      "review": {
+        "language": "rust",
+        "lines": 1,
+        "syntax": false
+      },
+      "route": "static_review"
+    },
+    {
+      "ms": 71,
+      "review": {
+        "findings": 1,
+        "language": "c/c++",
+        "lines": 1,
+        "syntax": null
+      },
+      "route": "static_review"
+    },
+    {
+      "ms": 51,
+      "route": "plan"
+    },
+    {
+      "ms": 50,
+      "route": "advice"
+    },
+    {
+      "ms": 211,
+      "route": "aggregate"
+    },
+    {
+      "ms": 256,
+      "route": "lci-plan"
+    },
+    {
+      "axiom": {
+        "elapsed_s": 9.623,
+        "generated": 3,
+        "loops": 2,
+        "passages_used": 1,
+        "shards_failed": 0,
+        "shards_hit": 4,
+        "stop": "eos",
+        "tier2_hits": 0,
+        "ttft_s": 8.185
+      },
+      "ms": 9746,
+      "route": "axiom"
+    },
+    {
+      "ms": 51,
+      "route": "calculate"
+    },
+    {
+      "ms": 49,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 49,
+      "route": "calculate"
+    },
+    {
+      "ms": 49,
+      "route": "calculate"
+    },
+    {
+      "ms": 49,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 290,
+      "retrieval": {
+        "gap": 0.9878385445125184,
+        "lane": "recall",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.9878385445125184,
+        "support": 0.9978988237853417
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 44,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 48,
+      "route": "withdrawal"
+    },
+    {
+      "ms": 50,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    }
+  ],
+  "passed": 36,
+  "restarts": 2
+}

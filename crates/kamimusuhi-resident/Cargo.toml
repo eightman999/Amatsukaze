@@ -1,0 +1,47 @@
+[package]
+name = "kamimusuhi-resident"
+description = "Always-on resident node daemon: health, routing, spool/NAS sync and K-CORE supervision"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "kamimusuhi_resident"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kamimusuhi"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+quick-xml = { version = "0.41", features = ["escape-html"] }
+regex = "1"
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+time = { version = "0.3", features = ["parsing"] }
+url = "2"
+base64 = "0.23"
+httpdate = "1"
+kamimusuhi-core = { workspace = true }
+kamimusuhi-node = { workspace = true }
+kamimusuhi-resource-http = { workspace = true }
+kamimusuhi-runtime = { path = "../kamimusuhi-runtime" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+shlex = "2.0"
+# Random delegation task ids (`nt-<uuid>`): a time+sequence counter was
+# guessable, letting a peer read another node's task board by enumeration.
+uuid = { workspace = true }
+# Online snapshot of the canonical SQLite store (`VACUUM INTO`).
+rusqlite = { workspace = true }
+
+[dev-dependencies]
+kamimusuhi-testkit = { workspace = true }
+proptest = { workspace = true }
+
+[lints]
+workspace = true

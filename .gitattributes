@@ -1,0 +1,6 @@
+# The catalog verifies the upstream bytes, including their original line endings.
+experiments/** -text
+docs/experiments/** -text
+docs/research/history.md -text
+# The archived T0 report ends in an additional newline covered by its SHA-256.
+experiments/t0/reports/T0_RESULTS.md whitespace=-blank-at-eof

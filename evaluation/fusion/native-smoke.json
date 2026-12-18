@@ -1,0 +1,387 @@
+{
+  "backends": "Mac",
+  "checks": [
+    {
+      "ms": 103,
+      "route": "acknowledge"
+    },
+    {
+      "ms": 56,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 328,
+      "retrieval": {
+        "gap": 0.998189572648028,
+        "lane": "history",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.998189572648028,
+        "support": 0.9990098671542255
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 53,
+      "route": "acknowledge"
+    },
+    {
+      "ms": 295,
+      "retrieval": {
+        "gap": 0.9922893458683281,
+        "lane": "history",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.9922893458683281,
+        "support": 0.9978268833567774
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 262,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 1,
+        "reason": "different_attribute",
+        "score": 0.0015994471391484644
+      },
+      "route": "abstain"
+    },
+    {
+      "akebono": {
+        "coreml_steps": 6,
+        "stop": "eos",
+        "tokens": 5
+      },
+      "ms": 94,
+      "route": "akebono"
+    },
+    {
+      "ms": 321,
+      "route": "swarm_edit"
+    },
+    {
+      "ms": 55,
+      "route": "code_example"
+    },
+    {
+      "ms": 57,
+      "route": "code_example"
+    },
+    {
+      "ms": 55,
+      "route": "code_example"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 52,
+      "route": "calculate"
+    },
+    {
+      "ms": 51,
+      "route": "calculate"
+    },
+    {
+      "ms": 52,
+      "route": "text"
+    },
+    {
+      "ms": 51,
+      "route": "notes"
+    },
+    {
+      "ms": 70,
+      "review": {
+        "findings": 2,
+        "language": "rust",
+        "lines": 5,
+        "syntax": true
+      },
+      "route": "static_review"
+    },
+    {
+      "ms": 68,
+      "review": {
+        "language": "rust",
+        "lines": 1,
+        "syntax": false
+      },
+      "route": "static_review"
+    },
+    {
+      "ms": 72,
+      "review": {
+        "findings": 1,
+        "language": "c/c++",
+        "lines": 1,
+        "syntax": null
+      },
+      "route": "static_review"
+    },
+    {
+      "ms": 52,
+      "route": "plan"
+    },
+    {
+      "ms": 52,
+      "route": "advice"
+    },
+    {
+      "ms": 216,
+      "route": "aggregate"
+    },
+    {
+      "ms": 235,
+      "route": "lci-plan"
+    },
+    {
+      "ms": 50,
+      "route": "unavailable"
+    },
+    {
+      "ms": 51,
+      "route": "acknowledge"
+    },
+    {
+      "ms": 292,
+      "retrieval": {
+        "gap": 0.98482674835527,
+        "lane": "history",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.98482674835527,
+        "support": 0.9986740427681688
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 51,
+      "route": "notes"
+    },
+    {
+      "ms": 51,
+      "route": "withdrawal"
+    },
+    {
+      "ms": 50,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 50,
+      "route": "quoted"
+    },
+    {
+      "ms": 52,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 52,
+      "route": "acknowledge"
+    },
+    {
+      "ms": 297,
+      "retrieval": {
+        "gap": 0.9851015823152659,
+        "lane": "history",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.9851015823152659,
+        "support": 0.9940843005100019
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 50,
+      "route": "acknowledge"
+    },
+    {
+      "ms": 51,
+      "route": "withdrawal"
+    },
+    {
+      "ms": 51,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 295,
+      "retrieval": {
+        "gap": 0.9878385445125184,
+        "lane": "recall",
+        "n": 1,
+        "reason": "grounded",
+        "score": 0.9878385445125184,
+        "support": 0.9978988237853417
+      },
+      "route": "recall"
+    },
+    {
+      "ms": 51,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 50,
+      "route": "withdrawal"
+    },
+    {
+      "ms": 52,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 51,
+      "route": "calculate"
+    },
+    {
+      "ms": 49,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 51,
+      "route": "calculate"
+    },
+    {
+      "ms": 51,
+      "route": "calculate"
+    },
+    {
+      "ms": 49,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 50,
+      "route": "calculate"
+    },
+    {
+      "ms": 51,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    },
+    {
+      "ms": 52,
+      "retrieval": {
+        "gap": 0.0,
+        "n": 0,
+        "reason": "empty",
+        "score": 0.0
+      },
+      "route": "abstain"
+    }
+  ],
+  "passed": 66,
+  "restarts": 3
+}
