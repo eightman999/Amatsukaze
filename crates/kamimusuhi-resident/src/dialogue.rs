@@ -509,18 +509,6 @@ fn talk_inner(
     )
 }
 
-/// True when a journal line may carry `quoted` — the canonical JSON
-/// encoding of the requested subject, quotes included — in a `subject`
-/// field. A line that does not contain both the literal key and the literal
-/// quoted value cannot match unless the key or value was encoded with a
-/// `\uXXXX` or `\/` escape, so those lines are always admitted for the full
-/// parse. The test only ever rejects lines the exact comparison would drop.
-fn subject_may_match(line: &str, quoted: &str) -> bool {
-    (line.contains(quoted) && line.contains("\"subject\""))
-        || line.contains("\\u")
-        || line.contains("\\/")
-}
-
 /// Fold one record's `subject` + `ts` into the newest-timestamp map.
 fn note_latest_turn(
     latest: &mut std::collections::BTreeMap<String, String>,
@@ -553,8 +541,22 @@ struct JournalHead<'a> {
 /// readable fast"; the caller then parses the line in full, so accepted
 /// lines always agree with `Value` field access.
 fn fast_head(line: &str) -> Option<(Option<&str>, Option<&str>)> {
+    // Serde also accepts positional arrays for structs, but the journal
+    // looks up fields by name. Leave non-objects to the full reader.
+    if !line.trim_start().starts_with('{') {
+        return None;
+    }
     let head: JournalHead<'_> = serde_json::from_str(line).ok()?;
     Some((head.subject, head.ts))
+}
+
+/// The subject list already needs a header from each unrelated record.
+/// Use it to skip building the full tree without scanning the raw JSON
+/// again for quoted values and possible escapes.
+fn other_subject_head<'a>(line: &'a str, requested: &str) -> Option<(&'a str, &'a str)> {
+    let (subject, ts) = fast_head(line)?;
+    let subject = subject?;
+    (subject != requested).then_some((subject, ts.unwrap_or("")))
 }
 
 /// Recent dialogue turns for `subject`, oldest first, from the journal
@@ -622,44 +624,24 @@ pub fn history(shared: &Shared, request: &Value) -> (u16, Value) {
         return (503, json!({"error":"history_unavailable"}));
     };
     let all_subjects = matches!(subject.as_str(), "*" | "all");
-    // Canonical encoding of the requested subject, quotes included: a line
-    // without it — and without a `\u`/`\/` escape that could spell it some
-    // other way — cannot carry it in a `subject` field, so it skips the
-    // full parse and only feeds subject discovery.
-    let quoted_subject = serde_json::to_string(&subject).ok();
     let mut parsed: Vec<Value> = Vec::new();
     // Discover all active subjects in the recent journal, newest turn first.
     let mut latest_by_subject: std::collections::BTreeMap<String, String> =
         std::collections::BTreeMap::new();
     for text in &collected {
         for line in text.lines() {
-            let candidate = all_subjects
-                || quoted_subject
-                    .as_deref()
-                    .is_none_or(|quoted| subject_may_match(line, quoted));
-            if candidate {
-                if let Ok(v) = serde_json::from_str::<Value>(line) {
-                    note_latest_turn(
-                        &mut latest_by_subject,
-                        v["subject"].as_str(),
-                        v["ts"].as_str().unwrap_or(""),
-                    );
-                    parsed.push(v);
-                } else if !line.trim().is_empty() {
-                    partial = true;
-                }
-            } else if let Some((head_subject, head_ts)) = fast_head(line) {
-                note_latest_turn(&mut latest_by_subject, head_subject, head_ts.unwrap_or(""));
-            } else if let Ok(v) = serde_json::from_str::<Value>(line) {
-                // A line whose shape the fast reader cannot vouch for still
-                // contributes to subject discovery through the full parse; it
-                // still cannot be a turn of the requested subject (the byte
-                // test above already proved that).
+            if !all_subjects && let Some((other, ts)) = other_subject_head(line, &subject) {
+                note_latest_turn(&mut latest_by_subject, Some(other), ts);
+                continue;
+            }
+            // Matching, wildcard and ambiguous records need full JSON semantics.
+            if let Ok(v) = serde_json::from_str::<Value>(line) {
                 note_latest_turn(
                     &mut latest_by_subject,
                     v["subject"].as_str(),
                     v["ts"].as_str().unwrap_or(""),
                 );
+                parsed.push(v);
             } else if !line.trim().is_empty() {
                 partial = true;
             }
@@ -824,6 +806,8 @@ mod tests {
         for line in [
             // escaped subject value
             r#"{"kind":"received","subject":"m\u0069o","id":"pi-4","ts":"2026-11-01T00:03:00Z","node":"pi"}"#,
+            // a positional array must not be interpreted as named fields
+            r#"["mio","2026-11-01T00:00:00Z"]"#,
             // duplicate key
             r#"{"kind":"received","subject":"a","subject":"b","id":"pi-3","ts":"2026-11-01T00:02:00Z","node":"pi"}"#,
             // nested ts and no top-level one
@@ -849,6 +833,8 @@ mod tests {
             r#"{"kind":"received","subject":"mio","id":"pi-1","ts":"2026-11-01T00:00:00Z","node":"pi"}"#,
             // the subject spelled with a `\u` escape
             r#"{"kind":"received","subject":"m\u0069o","id":"pi-2","ts":"2026-11-01T00:01:00Z","node":"pi"}"#,
+            // the key itself can also contain a Unicode escape
+            r#"{"subj\u0065ct":"mio","ts":"2026-11-01T00:00:00Z"}"#,
             // a quote inside the subject
             r#"{"kind":"received","subject":"odd\"quote","id":"pi-3","ts":"2026-11-01T00:02:00Z","node":"pi"}"#,
             // the subject only as message text
@@ -859,15 +845,16 @@ mod tests {
             let Some(subject) = v["subject"].as_str() else {
                 continue;
             };
-            let quoted = serde_json::to_string(subject).expect("quote");
             assert!(
-                subject_may_match(line, &quoted),
+                other_subject_head(line, subject).is_none(),
                 "prefilter would drop a line of subject {subject:?}"
             );
         }
-        // A different subject is rejected without a parse.
-        let quoted = serde_json::to_string("nobody").expect("quote");
-        assert!(!subject_may_match(lines[0], &quoted));
+        assert_eq!(
+            other_subject_head(lines[0], "nobody"),
+            Some(("mio", "2026-11-01T00:00:00Z"))
+        );
+        assert!(other_subject_head(r#"{"subject":"a","subject":"b"}"#, "b").is_none());
     }
 
     /// A resident whose `runtime_binary` is a shell script that speaks the
@@ -952,6 +939,38 @@ mod tests {
                 .status,
             crate::tasks::TaskStatus::Failed
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn history_discovers_the_same_subjects_with_or_without_a_filter() {
+        let dir = tempfile::tempdir().unwrap();
+        let (shared, _) = shared_with_runtime(dir.path(), "exit 2");
+        let folder = shared.spool.root().join("conversations/dialogue/pi");
+        std::fs::create_dir_all(&folder).unwrap();
+        let rows = [
+            r#"{"subject":"mio","ts":"02","id":"one","routes":["a"],"routes_truncated":true}"#,
+            r#"  ["phantom","99"]"#,
+            r#"["mio","98"]"#,
+            r#"{"subj\u0065ct":"other","ts":"03","id":"two"}"#,
+            r#"{"subject":"old","subject":"m\u0069o","ts":"01","id":"three"}"#,
+            r#"{"subject":42,"ts":"97","id":"four"}"#,
+            r#"{"subject":"incomplete""#,
+        ];
+        std::fs::write(folder.join("mixed.jsonl"), rows.join("\n")).unwrap();
+        for subject in ["mio", "other", "*", "all"] {
+            let (status, body) = history(&shared, &json!({"subject":subject}));
+            assert_eq!(status, 200);
+            assert_eq!(body["subjects"], json!(["other", "mio"]), "{subject}");
+            assert_eq!(body["partial"], true);
+            if subject == "mio" {
+                let turns = body["turns"].as_array().unwrap();
+                assert_eq!(turns.len(), 2);
+                assert_eq!(turns[0]["ts"], "01");
+                assert_eq!(turns[1]["routes"], json!(["a"]));
+                assert_eq!(turns[1]["routes_truncated"], true);
+            }
+        }
     }
 
     #[cfg(unix)]

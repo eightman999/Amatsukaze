@@ -322,6 +322,7 @@ fn main() -> Result<()> {
             "README.en.md",
             "docs/README.md",
             "docs/amatsukaze.md",
+            "docs/weights.md",
             "evaluation/fusion/README.md",
             "scripts/fusion/axiom/README.md",
             "scripts/mio_humanoit/LICENSES.md",
