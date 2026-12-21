@@ -289,6 +289,27 @@ class HTTP(unittest.TestCase):
         self.assertEqual(self.server.review.review.call_count, 2)
         self.assertEqual(decide.call_count, 2)
 
+    def implementation_request(self, question):
+        self.server.answers = self.server.stable_prefix = self.server.quick_tools = self.server.edit_tools = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        system = dict(SYSTEM, content=SYSTEM["content"].replace("A test skill.", "Other metadata. " * 30))
+        user = dict(USER, content=question)
+        read = dict(type="function", function=dict(name="read", parameters=dict(
+            type="object", properties={"path": {"type": "string"}}, required=["path"])))
+        return dict(REQUEST, messages=[system, user], tools=[read, dict(type="function", function={"name":"edit"})])
+
+    def implementation_call(self, client, req):
+        conn = gateway.Local("localhost", timeout=3)
+        conn.path = self.path
+        self.addCleanup(conn.close)
+        with patch("gateway.Local", return_value=client):
+            conn.request("POST", gateway.CHAT, gateway.dump(req),
+                         {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
+            res = conn.getresponse()
+            self.assertEqual(res.status, 200)
+            return json.loads(res.read())["choices"][0]["message"]
+
     @patch("gateway.answer.decide", side_effect=[("keep", ""), ("retry", "NONE"), ("keep", "")])
     @patch("gateway.render_text", return_value={"prompt": "text only"})
     @patch("gateway.select_tool", return_value=None)
@@ -299,25 +320,10 @@ class HTTP(unittest.TestCase):
         chat = gateway.dump({"choices": [{"finish_reason": "stop", "message": {"content": "draft"}}]})
         reply.read.side_effect = [chat, chat, gateway.dump(dict(
             content="revised", stop=True, stop_type="eos", tokens_evaluated=32, tokens_predicted=2, truncated=False))]
-        self.server.answers = self.server.stable_prefix = self.server.quick_tools = self.server.edit_tools = True
-        self.server.review = MagicMock()
-        self.server.review.review.return_value = ("", "direct")
-        system = dict(SYSTEM, content=SYSTEM["content"].replace("A test skill.", "Other metadata. " * 30))
-        user = dict(USER, content="src/parser.py のパーサーを実装して")
-        read = dict(type="function", function=dict(name="read", parameters=dict(
-            type="object", properties={"path": {"type": "string"}}, required=["path"])))
-        req = dict(REQUEST, messages=[system, user], tools=[read, dict(type="function", function={"name":"edit"})])
+        req = self.implementation_request("src/parser.py のパーサーを実装して")
         for enabled in (False, True):
             self.server.code_tasks = enabled
-            conn = gateway.Local("localhost", timeout=3)
-            conn.path = self.path
-            self.addCleanup(conn.close)
-            with patch("gateway.Local", return_value=client):
-                conn.request("POST", gateway.CHAT, gateway.dump(req),
-                             {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
-                res = conn.getresponse()
-                self.assertEqual(res.status, 200)
-                result = json.loads(res.read())["choices"][0]["message"]
+            result = self.implementation_call(client, req)
             self.assertEqual(result, dict(role="assistant", content="revised" if enabled else "draft"))
         vote.assert_called_once()
         self.assertEqual(vote.call_args.args[2].name, "read")
@@ -330,6 +336,33 @@ class HTTP(unittest.TestCase):
         self.assertEqual(render.call_args.args[1]["messages"][:-1], compact["messages"])
         self.assertEqual(decide.call_count, 3)
         self.assertEqual(self.server.review.review.call_count, 2)
+
+    @patch("gateway.answer.decide", return_value=("keep", ""))
+    @patch("gateway.select_tool", return_value=None)
+    def test_multi_file_requires_both_flags_and_declined_batch_defers(self, vote, decide):
+        req = self.implementation_request("src/a.py と src/b.py にまたがる機能を実装して")
+        self.server.code_tasks = True
+        client = MagicMock()
+        reply = client.getresponse.return_value
+        reply.status = 200
+        reply.read.return_value = gateway.dump({"choices": [{"finish_reason": "stop", "message": {"content": "draft"}}]})
+        for multi, batch, use in ((False, True, True), (True, False, True), (True, True, False),
+                                  (True, True, True), (True, True, None)):
+            self.server.multi_tools, self.server.multi_file = multi, batch
+            self.server.decision = MagicMock(return_value=use) if use is not None else None
+            vote.reset_mock()
+            result = self.implementation_call(client, req)
+            self.assertEqual(result, dict(role="assistant", content="draft"))
+            if use is not None:
+                self.assertEqual(self.server.decision.called, multi and batch)
+            self.assertEqual(vote.called, multi and batch and use is not False)
+            self.assertEqual(client.request.call_args.args[1], gateway.CHAT)
+            full = json.loads(client.request.call_args.args[2])
+            self.assertEqual(full["tools"], req["tools"])
+            self.assertEqual(full["messages"][-1], req["messages"][-1])
+        vote.assert_called_once()
+        self.assertEqual([p.name for p in vote.call_args.args[2].items], ["read", "read"])
+        self.assertEqual(decide.call_count, 5)
 
     @patch("gateway.answer.decide", side_effect=[("retry", "NONE"), ("keep", "")])
     @patch("gateway.render_text", return_value={"prompt": "text only"})

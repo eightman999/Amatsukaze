@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer
 import code_tasks
+import decision
 import edit_tools
 import read_tools
 import multi_tools
@@ -109,7 +110,7 @@ def conversation(raw):
     return messages
 
 
-def prepare(request, rank):
+def prepare(request, rank, selector=None):
     require(request["model"] == "mio" and request.get("n", 1) == 1)
     require(isinstance(request.get("stream", False), bool))
     messages = conversation(request["messages"])
@@ -136,7 +137,7 @@ def prepare(request, rank):
     require(tools or choice in ("none", "auto"))
     limit = request.get("max_completion_tokens", request.get("max_tokens", 4096))
     require(type(limit) is int and limit > 0)
-    messages = select(messages, rank)
+    messages = select(messages, rank, selector)
     if messages[0]["role"] == "system":
         messages[0]["content"] = POLICY + "\n\n" + messages[0]["content"]
     else:
@@ -313,6 +314,10 @@ def edit_vote_input(body, step):
 
 def quick_request(req, body, turn, server, wait, progress, *, compact_edits=False):
     """Return (proposed reply, ready for text). Never execute a client tool here."""
+    if turn.tool is not None and not code_tasks.valid_start(body, loads):
+        turn.incomplete = True
+        msg = {"role": "assistant", "content": answer.INCOMPLETE}
+        return {"choices": [{"message": msg, "finish_reason": "stop"}]}, False
     if server.edit_tools:
         action = edit_tools.advance(req, body, turn, loads)
         if isinstance(action, edit_tools.Step):
@@ -533,7 +538,9 @@ class Handler(BaseHTTPRequestHandler):
                 require(isinstance(texts, list) and 0 < len(texts) <= 64 and
                         all(isinstance(t, str) and 0 < len(t) <= 8192 for t in texts))
                 return self.send(200, {"indices": self.server.rank(query, texts)})
-            body, memory = prepare(req, self.server.rank)
+            selector = (self.server.selector if self.server.answers and answer.is_turn(req, self.headers)
+                        else None)
+            body, memory = prepare(req, self.server.rank, selector)
             options = req.get("stream_options") or {}
             require(isinstance(options, dict))
         except (KeyError, TypeError, ValueError, RecursionError):
@@ -666,17 +673,27 @@ class Handler(BaseHTTPRequestHandler):
                     and raw is None and fast is None and not finished):
                 catalog = skill_catalog(body["messages"][0]["content"])
                 if catalog:
-                    compact = code_tasks.prepare(req, body, turn, catalog)
+                    multi_file = self.server.multi_tools and self.server.multi_file
+                    compact = code_tasks.prepare(req, body, turn, catalog, multi_file=multi_file)
                     if compact is not None:
                         implementation = True
                         body = compact
                         progress("実装用にスキル一覧を短縮")
-                        candidate = code_tasks.initial_read(body)
+                        batch = code_tasks.initial_batch(body) if multi_file else None
+                        if batch and self.server.decision:
+                            if self.server.decision(turn.question):
+                                progress("JevLite · 複数工程の候補を Muse に提示")
+                            else:
+                                progress("JevLite · 通常のツール選択に切り替え")
+                                batch = None
+                        candidate = batch or code_tasks.initial_read(body)
                         if candidate:
-                            progress("Muse が対象ファイルの読み取りを確認中")
+                            progress(f"Muse が実装対象 {len(batch.items)}件の読み取りを確認中" if batch
+                                     else "Muse が対象ファイルの読み取りを確認中")
                             raw = select_tool(self.server.upstream, body, candidate, wait, progress)
                             if raw:
-                                progress("読み取り要求を高速生成")
+                                progress(f"実装対象 {len(batch.items)}件の読み取り要求を高速生成" if batch
+                                         else "読み取り要求を高速生成")
             selected = raw is not None
             if not selected:
                 client.request("POST", "/completion" if fast else CHAT, dump(fast or body),
@@ -731,6 +748,9 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     edit_tools = False
     compact_edits = False
     code_tasks = False
+    multi_file = False
+    decision = None
+    selector = None
     multi_tools = False
     stable_prefix = False
     quick_tools = False
@@ -768,13 +788,22 @@ def main():
         server.edit_tools = os.environ.get("MIO_EDIT_TOOLS") == "1"
         server.compact_edits = os.environ.get("MIO_COMPACT_EDITS", "1") == "1"
         server.code_tasks = os.environ.get("MIO_CODE_TASKS", "1") == "1"
+        server.multi_file = os.environ.get("MIO_MULTI_FILE", "1") == "1"
         server.multi_tools = os.environ.get("MIO_MULTI_TOOLS") == "1"
+        if (server.code_tasks and server.edit_tools and server.multi_tools and server.multi_file
+                and os.environ.get("MIO_JEV", "1") == "1"):
+            try:
+                server.decision = decision.Jev(root, HERE / "lock.json")
+            except (ImportError, OSError, KeyError, ValueError, RuntimeError):
+                print("JevLite unavailable, using Muse selection", flush=True)
         server.mekiki = os.environ.get("MIO_MEKIKI") == "1"
         require(not server.quick_tools or server.answers)
         require(not (server.mekiki or server.multi_tools or server.edit_tools)
                 or (server.quick_tools and os.environ.get("MIO_EVIDENCE_ENGINE")))
         if engine := os.environ.get("MIO_EVIDENCE_ENGINE"):
             server.engine = evidence.check_binary(Path(engine))
+        if selector := os.environ.get("MIO_MUGEN_SELECTOR"):
+            server.selector = evidence.check_binary(Path(selector))
         print("MiniDora Swarm ready on CPU", flush=True)
         server.serve_forever()
 

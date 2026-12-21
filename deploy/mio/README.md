@@ -5,7 +5,7 @@ Linux x64 の1台に [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/M
 | 場所 | 担当 |
 | --- | --- |
 | Mac | OpenCode の作業ディレクトリ、ツール権限、ファイル操作、SSH 転送、任意の MCP クライアント |
-| Linux の mio-swarm | Bearer 認証。CPU に MiniDora GLA を常駐させ、会話・記憶・明示した検索候補を順位付けする |
+| Linux の mio-swarm | Bearer 認証。CPU の MiniDora GLA で会話・記憶・検索候補を順位付けする。複数ファイルの実装時は JevLite も利用できる |
 | Linux の mio-muse | GPU と CPU でテキスト・関数呼び出しを生成する。ツールの実行権限は与えない |
 | 任意の mio-memory | 既存の Kamimusuhi 個体の唯一の書き手。明示した会話、または自然な会話で採用した短い本人発言を受け取る |
 
@@ -184,6 +184,53 @@ calc.py と test_calc.py を読んで、calc.py の `return value - 1` を `retu
 - 実行時の権限確認は OpenCode が担当する。自由形式では検証方法も Muse が選ぶため、必要なテストや変更禁止のファイルがあれば明記する。回答を再生成するときはツールを追加実行できない。
 - 自由形式の高速化だけを止めるには `mio-swarm.service` に `Environment=MIO_CODE_TASKS=0` を設定し、設定を再読込して `mio-swarm` を再起動する。
 
+### 複数のファイルにまたがる実装
+
+変更するファイルが分かっているときは、依頼の先頭に相対パスを並べると、最初の検索を省ける場合がある。実装するコードやツールの手順は指定しなくてよい。
+
+> labels.py と catalog.py にまたがるラベル整理機能を実装して。normalize は前後の空白を除いて小文字にそろえ、collect は normalize を使って空の値と重複を除き、初出順のリストを返して。既存のテストは変更せず、python3 -m unittest -q で確認して結果を簡潔に教えて。
+
+- 新しいセッションで2〜4件の相対パスを明示し、独立して読める場合は、Muse が一度に全件の読み取りを判断する。採用時は OpenCode に個別の `read` をまとめて返す。実行権限と並列度は OpenCode 側の設定に従う。
+- 呼び出しID、引数、読み取ったファイル名と行番号を照合する。拒否、結果の欠落や不一致、合計256 KiB超を検出した場合は追加操作を保留する。照合後も全ツールの定義と作業指示を残し、編集内容とテストの実行は引き続き Muse が判断する。
+- ファイル名が分からない場合は「複数ファイルにまたがる」と伝えると、Muse に探索後の独立した読み取りをまとめるよう促す。ゲートウェイはパスを推測しない。順序や条件を検出した場合、`parallel_tool_calls=false` の場合、候補が採用されなかった場合は通常のツール選択に戻る。
+- 前節の設定に加えて `MIO_MULTI_TOOLS=1` が必要。複数ファイル向けの最適化だけを止めるには `mio-swarm.service` に `Environment=MIO_MULTI_FILE=0` を設定し、設定を再読込して `mio-swarm` を再起動する。
+
+#### JevLite による事前判定
+
+複数ファイルの読み取り候補ができた時点で、[JevLite-SWEChat-ja](../../docs/weights.md) に今回のユーザー発言だけを渡す。[端末版と同じ2つの設問](../../crates/amatsukaze/src/models.rs)でツールの必要性と作業規模を見積もる。ツールが必要で、4回以上の操作が見込まれる側がそれぞれ過半なら、Muse に一括読み取りを提案する。点数は正解率を表さない。判断が分かれたとき、判定中の別要求があるとき、推論に失敗したときは通常のツール選択に戻る。編集とコマンドを許可する権限は JevLite に与えない。
+
+`bin/python` に `tokenizers` があり、`converted/jev.json`、`converted/jev.safetensors`、`models/tokenizer/tokenizer.json` が[固定ハッシュ](../../scripts/fusion/portable/lock.json)に一致すれば、起動時にCPUへ読み込む。起動中のダウンロードは行わない。未配置の場合や `MIO_JEV=0` の場合は、明示された読み取り候補を直接 Muse に提示する。
+
+### 長い会話の候補を Mugen で絞る（任意）
+
+[Mugen のページ選択器](https://github.com/King-of-Jimoto/Mugen/blob/e88ec70d8a5c5989d103c4a04e2af66298f8d432/crates/mugen-core/src/selector.rs)をローカルで使う。対象は回答審査を有効にした OpenCode の会話で、直近2ターンを除く履歴が32ターンを超え、かつ16 KiBを超える場合に限る。
+
+1. 今回と過去のユーザー発言をそれぞれ1ページとし、最大2,048文字（長い場合は先頭と末尾各1,024文字）を Unicode の数値列でローカルプロセスの標準入力に渡す。数値列から元の文章を復元できるため、信頼できる実行ファイルを指定する。システム指示、ツール結果、回答は渡さない。
+2. Mugen 上位16件と候補内の直近8件を MiniDora が再評価する。残る候補を Mugen の順位で後ろに続け、従来の容量内でツール履歴を含むターン単位で選択する。直近2ターンとシステム指示は保持する。1秒以内に正しい順位が返らない場合は全候補を MiniDora で比べる。
+3. この経路は履歴の選択だけに使う。会話や KV を SSD に書き出さず、既存の Muse の共有入力キャッシュを維持する。候補の絞り込みで古い言い換え表現を見落とす可能性があるため既定では無効。
+
+Linux で Amatsukaze のルートから、別に用意した [Mugen の検証版](https://github.com/King-of-Jimoto/Mugen/tree/e88ec70d8a5c5989d103c4a04e2af66298f8d432) を指定する。両方のビルドには同じ Rust ツールチェーンを使う。Mugen 本体と配布物には同梱の [FUNYA LICENSE](https://github.com/King-of-Jimoto/Mugen/blob/e88ec70d8a5c5989d103c4a04e2af66298f8d432/LICENSE) を保持する。
+
+```bash
+export MUGEN_DIR=/path/to/Mugen
+test "$(git -C "$MUGEN_DIR" rev-parse HEAD)" = e88ec70d8a5c5989d103c4a04e2af66298f8d432 || exit 1
+home="$HOME/.local/share/amatsukaze"
+export CARGO_TARGET_DIR="$MUGEN_DIR/target"
+cargo build --offline --release --manifest-path "$MUGEN_DIR/Cargo.toml" -p mugen-core
+rustc --edition=2021 -O deploy/mio/mugen_select.rs \
+  --extern mugen_core="$CARGO_TARGET_DIR/release/libmugen_core.rlib" -o "$CARGO_TARGET_DIR/mugen-select"
+install -m 700 "$CARGO_TARGET_DIR/mugen-select" "$home/bin/mugen-select"
+install -m 600 "$MUGEN_DIR/LICENSE" "$home/bin/mugen-select.LICENSE"
+"$home/bin/python" -I -B deploy/mio/smoke_history.py "$home/bin/mugen-select"
+```
+
+新版のゲートウェイを配置し、合成履歴の試験が通ったら、`mio-swarm.service` に `Environment=MIO_MUGEN_SELECTOR=%h/.local/share/amatsukaze/bin/mugen-select` を追加して設定を再読込し、`mio-swarm` を再起動する。解除はこの設定を外して同じ手順で再起動する。実行ファイルには絶対パスを使い、シンボリックリンクとグループ・その他への書き込み権限を避ける。
+
+#### 推論サーバーの変更を伴う方式
+
+- Mugen の [llama.cpp 統合例](https://github.com/King-of-Jimoto/Mugen/blob/e88ec70d8a5c5989d103c4a04e2af66298f8d432/integrations/llamacpp/mugen_llama_cli.cpp)は同一プロセス内でデコード、KV の削除、位置の移動を操作する。現行のゲートウェイは Unix ソケットを介して `llama-server` を呼ぶ。KV の退避と復元にはサーバー側の統合と、Muse のツール呼び出し・セッション分離を含む再検証が必要になる。
+- [flex-wss-kit](https://github.com/Parumezatizu/flex-wss-kit/tree/4628c4a17221b8a72228964c7ee50954901a493e/patches/llama.cpp) は、失敗した解答を参照して次の生成を変える方式。テスト失敗後の再生成が候補になる。配布パッチの `git apply --check` は指定版 `0c93da0` で成功し、検証環境の `b13171`（`88405c1`）では `tools/server/server-context.cpp` で失敗した。今回は導入していない。検討を進める場合は隔離環境で、補助シーケンスの容量、重みを戻した後の出力、失敗履歴の分離、再試行込みの時間と成功率を測る。
+
 ## Mac 側の接続
 
 SSH の接続先、ホスト鍵、公開鍵ログインを確認し、接続先で `id -u` を調べる。SSH エイリアスが `my-server`、リモート UID が `1000` の場合は次のとおり。Mac の待ち受けは `127.0.0.1:18768`。初回の作成時、同名の LaunchAgent があると停止する。
@@ -264,6 +311,32 @@ Mac の OpenCode 2.6.4 では、対話画面の `~/.config/opencode/cli.json` �
 - 作業場所の名前を尋ねる初回の発言では、回答案が OpenCode の作業ディレクトリ名と完全一致すれば、審査の資料にもその名前を添える。親パスやシステム指示は資料に加えない。テキスト回答を再生成する場合も、ツール定義をテンプレート内に維持して共通入力を再利用し、追加のツール呼び出しは禁止する。
 
 ## 実機での確認
+
+### 2ファイルの実装と連携テスト
+
+上記のラベル整理を Mac の OpenCode 2.6.4 から Linux x64 の稼働中の Muse に依頼した。両方とも同じ隔離ゲートウェイに書き込み禁止の検証個体を接続し、同じ依頼、ソース、テスト、12件のツール定義で `opencode run --standalone --archived --thinking --format json` を実行した。検証用のラッパーで最初の推論だけ `cache_prompt=false` にし、両方で `timings.cache_n=0` を確認した。モデルの起動時間は含まない。
+
+| 各1回の測定 | PR #11 | JevLite と一括読み取りを有効化 |
+| --- | ---: | ---: |
+| 最初のツール要求（ゲートウェイ側） | 88.53秒 | 53.55秒 |
+| ソース2件の読み取り完了（CLI 開始から） | 139.64秒 | 54.59秒 |
+| テストファイルを含む3件の読み取り完了 | 139.64秒 | 95.23秒 |
+| ソース2件の編集完了 | 227.31秒 | 177.40秒 |
+| 2ファイルの編集とテスト、審査済み回答（CLI 全体） | 271.66秒 | 220.51秒 |
+
+変更前は検索2件と読み取り3件、変更後はソースの読み取り2件、テストの検索1件と読み取り1件の順に進んだ。どちらも両ファイルを編集し、元のテストを変更せずに合格した。全体で51.15秒（18.8%）短縮した。生成するコード量や探索の回数で所要時間は変わる。
+
+JevLite の判定自体には1.34秒を要した。一括読み取りだけを先に試したときは全体で221.66秒。主な短縮は最初の検索を省けたことによる。履歴のない初回なので Mugen は動作していない。検証用サービスの起動に失敗して接続を再試行した回は比較から除いた。計測後に、ソース内の `truncated` という語と読み取り結果の欠落を区別する修正を加えた。
+
+再確認用のコマンドは一時ディレクトリ内でモデルが生成した Python コードを実行する。入力値と実行確認用の文字列を毎回変え、2件の読み取り、両方の編集、関数間の呼び出し、元のテスト、最後の編集後の終了コードと出力、回答審査と報告を確認する。通常の権限確認を維持し、キャッシュは消去しない。
+
+```bash
+python3 -B deploy/mio/smoke_opencode.py --multi-file
+```
+
+### 長い会話の履歴選択
+
+上記の `smoke_history.py` を Linux x64 の CPU で実行した。合成した過去96ターンのうち、今回の対象ファイルに関係する2件を先頭付近に置いた。MiniDora のみでは96件を比較して2.923秒、Mugen を併用すると24件を比較して0.754秒だった。どちらも関連する2件と直近2ターンを保持した。各1回の測定で、モデル読み込みや Muse の生成時間を含まない。別の試行では選ばれた周辺の履歴に差があった。一般の会話での再現率は未評価。
 
 ### 自由形式の実装依頼
 
