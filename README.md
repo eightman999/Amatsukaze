@@ -12,6 +12,10 @@ Kamimusuhi が個体と会話記録を保持し、Minidora Swarm・Miidu・Babel
 
 [準備とサーバー接続](docs/portable.md) に従い、1台で会話する場合は `amatsukaze`、推論側は `--serve`、操作側は `--connect` を使います。接続専用のPCには重みも Python も不要です。新しいサーバーの履歴はメモリ上にあり、Kamimusuhi の既存個体にも接続できます。実際の推論と端末間の通信は未検証です。
 
+## Mac の OpenCode から使う
+
+[MiniDora Swarm と Muse を Linux に常駐させる手順](deploy/mio/README.md)では、モデル名 `amatsukaze/mio` で接続します。ツールの実行と権限確認は Mac の OpenCode が担当し、Linux 側は SSH 内の専用ソケットで推論を受け付けます。
+
 ## 1. まず試す（モデル不要）
 
 **必要環境**: Rust 1.92 / Bash

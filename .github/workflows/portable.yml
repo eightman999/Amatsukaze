@@ -28,6 +28,9 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then python=python; else python=python3; fi
           "$python" -B -m unittest discover -s scripts/fusion/portable -v
+      - name: Check private OpenCode gateway and MiniDora MCP protocol
+        if: runner.os == 'Linux'
+        run: python3 -B -m unittest discover -s deploy/mio -v
       - name: Compile and link the CLI without starting it
         run: cargo build --locked -p amatsukaze --bin amatsukaze
       - name: Check terminal sessions, evidence and write deadlines
