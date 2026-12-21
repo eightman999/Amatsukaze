@@ -8,14 +8,14 @@ A local AI assistant with Mio's 3D interface. Kamimusuhi keeps the conversation 
 
 Use Rust 1.92 and Bash. Run `scripts/demo-local` to check continuity against a temporary fixture without model weights. Run `bash scripts/ci-local.sh` for the local checks.
 
-On Apple Silicon, install Xcode Command Line Tools and supply the required [Minidora checkpoint](scripts/fusion/sources.lock.json). Pass `--checkpoint PATH` to each command if it is outside the default location. The first command downloads missing public dependencies.
+On Apple Silicon, install Xcode Command Line Tools. Download the [pinned Minidora GLA checkpoint](https://huggingface.co/summerAIO/minidora/blob/53404e26476550a0504575477e7c71235573183c/model.safetensors) (16.4 MB) to `.local/minidora.safetensors` in the repository. The [weights guide](docs/weights.md) includes a download command and checksum. `--prepare` checks this file first, then fetches the remaining required models and tools. Qwen and AXIOM are optional.
 
 ```bash
-scripts/amatsukaze --prepare
-scripts/amatsukaze --check
-scripts/amatsukaze --temporary --open
+scripts/amatsukaze --prepare --checkpoint .local/minidora.safetensors
+scripts/amatsukaze --check --checkpoint .local/minidora.safetensors
+scripts/amatsukaze --temporary --open --checkpoint .local/minidora.safetensors --no-writer
 ```
 
-Use `scripts/amatsukaze --open` for persistent conversations. Keep both loopback ports private. Remote inference requires an explicit SSH alias and the `/deep` prefix. See [AXIOM](scripts/fusion/axiom/README.md).
+Omit `--temporary` for persistent conversations. Keep passing the same `--checkpoint` path on each run. Keep both loopback ports private. Remote inference requires an explicit SSH alias and the `/deep` prefix. See [AXIOM](scripts/fusion/axiom/README.md).
 
 This is an independent source snapshot derived from [Kamimusuhi](https://github.com/eightman999/kamimusuhi). Private model weights, local state and the custom sculpt are excluded. Without the sculpt, Mio uses the included 3D wardrobe. See [licensing](LICENSING.md) for third-party terms.
