@@ -66,6 +66,7 @@ class Turn:
     incomplete: bool = False
     expected_ids: tuple[str, ...] = ()
     task: edit_tools.Report | None = None
+    workspace_name: str | None = None
 
     def select(self, row):
         self.record = row
@@ -99,6 +100,10 @@ def ballot(turn, draft, other, report, first):
     evidence = turn.record["text"] if turn.record else excerpt(turn.tool or "", 360)
     if turn.outputs:
         evidence = [excerpt(value, 240) for value in turn.outputs]
+    elif (not evidence and turn.workspace_name and draft.strip() == turn.workspace_name
+          and re.search(r"ディレクトリ|フォルダ|作業場所|\b(?:cwd|directory|folder|workspace)\b", turn.question, re.I)):
+        # Only corroborate a literal match. Never add the parent path or system prompt.
+        evidence = {"OpenCode の作業ディレクトリ名": turn.workspace_name}
     data = {"依頼": excerpt(turn.question, 480), "根拠種別":turn.source(), "資料":evidence,
             "回答":draft, "別案":other, "Kamimusuhi":report,
             "MiniDoraの類似度首位（0は回答、1は別案）":first}

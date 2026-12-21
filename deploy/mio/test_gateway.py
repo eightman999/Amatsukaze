@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import gateway
+from answer import Turn, ballot
 from context import select
 from minidora_mcp import handle
 from tunnel import render
@@ -170,17 +171,17 @@ class Prefix(unittest.TestCase):
             env = ENV.replace("darwin", platform).replace("/work/one", "/work/" + platform)
             body = self.prepare(dict(SYSTEM, content=INSTRUCTIONS + env), USER, ASSISTANT, RESULT)
             original = copy.deepcopy(body)
-            split = gateway.stable_prefix(body, "off")
+            split = gateway.stable_prefix(body, Turn("sample", mode="off"))
             self.assertEqual(body, original)
             self.assertEqual(split["messages"][:2], [
                 dict(role="system", content=gateway.POLICY + "\n\n" + INSTRUCTIONS),
                 dict(role="system", content=env)])
             self.assertEqual(dict(split, messages=body["messages"][:1] + split["messages"][2:]), body)
-            self.assertIs(gateway.stable_prefix(split, "off"), split)
+            self.assertIs(gateway.stable_prefix(split, Turn("sample", mode="off")), split)
 
     def test_only_standalone_greeting_can_skip_discovery(self):
         original = self.prepare(SYSTEM, HELLO)
-        greeting = gateway.stable_prefix(original, "direct")
+        greeting = gateway.stable_prefix(original, Turn(HELLO["content"]))
         self.assertTrue(set(greeting).isdisjoint({"tools", "tool_choice", "parallel_tool_calls"}))
         self.assertEqual(greeting["messages"][0]["content"],
                          original["messages"][0]["content"].replace(CATALOG, "").removesuffix(ENV))
@@ -193,22 +194,37 @@ class Prefix(unittest.TestCase):
                            ("direct", [dict(USER, content="こんにちは" + "！" * 90)]),
                            ("direct", [dict(USER, content="英語に訳して")]),
                            ("unavailable", [HELLO]), ("recall", [HELLO])]:
-            body = gateway.stable_prefix(self.prepare(SYSTEM, *rows), mode)
+            body = gateway.stable_prefix(self.prepare(SYSTEM, *rows), Turn(rows[-1]["content"], mode))
             self.assertIn(CATALOG, body["messages"][0]["content"])
             self.assertEqual(body["tools"], [TOOL])
+
+    def test_review_only_confirms_exact_current_basename_without_parent_path(self):
+        question = "作業ディレクトリの名前だけで答えて。"
+        for platform, cwd in (("darwin", "/private/one"), ("linux", "/private/one/"),
+                              ("win32", "C:\\private\\one")):
+            turn = Turn(question)
+            system = dict(SYSTEM, content=INSTRUCTIONS + ENV.replace("/work/one", cwd).replace("darwin", platform))
+            gateway.stable_prefix(self.prepare(system, dict(USER, content=question)), turn)
+            self.assertEqual(turn.workspace_name, "one")
+            review = ballot(turn, "one", "", {}, 0)["prompt"]
+            self.assertIn("OpenCode の作業ディレクトリ名", review)
+            self.assertNotIn("private", review)
+            self.assertNotIn("作業ディレクトリ名", ballot(turn, "two", "", {}, 0)["prompt"])
+            turn.question = "What number?"
+            self.assertNotIn("作業ディレクトリ名", ballot(turn, "one", "", {}, 0)["prompt"])
 
     def test_ambiguous_or_non_system_metadata_is_preserved(self):
         for suffix in ("", ENV + ENV, ENV.replace("Working directory", "Other"),
                        ENV.replace("darwin", "unknown"), ENV.replace("</env>", "")):
             body = self.prepare(dict(SYSTEM, content=INSTRUCTIONS + suffix), HELLO)
-            self.assertIs(gateway.stable_prefix(body, "direct"), body)
+            self.assertIs(gateway.stable_prefix(body, Turn("こんにちは")), body)
         for body in (self.prepare(dict(USER, content=SYSTEM["content"])),
                      dict(self.prepare(SYSTEM, HELLO), tool_choice="required"),
                      self.prepare(SYSTEM, SYSTEM, HELLO), dict(self.prepare(SYSTEM, HELLO), tools=[])):
-            self.assertIs(gateway.stable_prefix(body, "direct"), body)
+            self.assertIs(gateway.stable_prefix(body, Turn("こんにちは")), body)
         for changed in (CATALOG + "\n" + CATALOG, CATALOG.replace("</skill>", "Keep me\n  </skill>")):
             body = self.prepare(dict(SYSTEM, content=INSTRUCTIONS.replace(CATALOG, changed) + ENV), HELLO)
-            split = gateway.stable_prefix(body, "direct")
+            split = gateway.stable_prefix(body, Turn("こんにちは"))
             self.assertIn(changed, split["messages"][0]["content"])
             self.assertEqual(split["tools"], [TOOL])
 
@@ -272,6 +288,37 @@ class HTTP(unittest.TestCase):
             self.assertEqual(body["messages"][-1], HELLO)
         self.assertEqual(self.server.review.review.call_count, 2)
         self.assertEqual(decide.call_count, 2)
+
+    @patch("gateway.answer.decide", side_effect=[("retry", "NONE"), ("keep", "")])
+    @patch("gateway.render_text", return_value={"prompt": "text only"})
+    def test_first_text_retry_preserves_template_but_cannot_issue_calls(self, render, decide):
+        self.server.answers = self.server.stable_prefix = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        question = dict(USER, content="作業ディレクトリの名前だけで答えて。")
+        req = dict(REQUEST, messages=[SYSTEM, question])
+        client = MagicMock()
+        reply = client.getresponse.return_value
+        reply.status = 200
+        reply.read.side_effect = [gateway.dump(dict(content=value, stop=True, stop_type="eos",
+            tokens_evaluated=32, tokens_predicted=2, truncated=False)) for value in ("other", "one")]
+        conn = gateway.Local("localhost", timeout=3)
+        conn.path = self.path
+        self.addCleanup(conn.close)
+        with patch("gateway.Local", return_value=client):
+            conn.request("POST", gateway.CHAT, gateway.dump(req),
+                         {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
+            res = conn.getresponse()
+            self.assertEqual(res.status, 200)
+            msg = json.loads(res.read())["choices"][0]["message"]
+        self.assertEqual(msg, dict(role="assistant", content="one"))
+        first, retry = [call.args[1] for call in render.call_args_list]
+        self.assertEqual(first["tools"], retry["tools"])
+        self.assertEqual(first["messages"], retry["messages"][:-1])
+        self.assertIn("追加のツールは使えません", retry["messages"][-1]["content"])
+        self.assertEqual([call.args[1] for call in client.request.call_args_list], ["/completion"] * 2)
+        self.assertEqual(decide.call_count, 2)
+        self.server.review.review.assert_called_once()
 
     def test_opencode_only_current_user_review_and_tool_boundary(self):
         client = MagicMock()
