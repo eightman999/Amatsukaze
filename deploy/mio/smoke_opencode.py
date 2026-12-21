@@ -10,10 +10,10 @@ import tempfile
 import time
 
 
-def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False):
+def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False, implementation=False):
     # Leave permission decisions to the client's normal policy.
     started = time.monotonic()
-    flags = ["--thinking"] if quick_calls or text_only else []
+    flags = ["--thinking"] if quick_calls or text_only or implementation else []
     process = subprocess.run(
         ["opencode", "run", "--archived", *flags, "--format", "json", "-m", "amatsukaze/mio",
          "--title", "Mio local tool check", prompt],
@@ -32,11 +32,14 @@ def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False):
             raise RuntimeError("Expected a reviewed text response without tools")
     elif not calls:
         raise RuntimeError("Expected a tool call")
+    elif implementation:
+        if "実装用にスキル一覧を短縮" not in trace or "回答審査" not in trace:
+            raise RuntimeError("Expected compact implementation input and answer review")
     elif quick_calls:
         if (len(calls) != quick_calls or trace.count("高速生成") != (batches or quick_calls)
                 or "Babelea · 照合完了" not in trace or "回答審査" not in trace):
             raise RuntimeError("Expected accelerated calls, Babelea and answer review")
-    if text_only or quick_calls:
+    if text_only or quick_calls or implementation:
         # Later calls reuse the plan even on a cold start. A missing metric
         # on the first request must not be mistaken for a miss or a later hit.
         first = trace.partition("高速生成")[0].partition("回答審査")[0]
@@ -187,6 +190,44 @@ def test_edit(directory):
         print(f"PASS edit and {'passing' if expected else 'failing'} check ({seconds:.2f}s)", flush=True)
 
 
+def test_implementation(directory):
+    """Provide a specification and tests. Let Muse choose the actual implementation."""
+    source = directory / "textops.py"
+    test = directory / "test_textops.py"
+    marker = "WORDS" + secrets.token_hex(5).upper()
+    word = "x" + secrets.token_hex(4)
+    before = ('def unique_words(text):\n    """Return distinct words in the order they first appear."""\n'
+              '    raise NotImplementedError\n')
+    case = f'''import unittest
+from textops import unique_words
+
+class Words(unittest.TestCase):
+    def test_unique_words(self):
+        print("{marker}")
+        self.assertEqual(unique_words("Red blue RED Blue green"), ["red", "blue", "green"])
+        self.assertEqual(unique_words("  {word.upper()}\\tb\\n{word}   b  "), ["{word}", "b"])
+        self.assertEqual(unique_words("  "), [])
+'''
+    source.write_text(before, encoding="utf-8")
+    test.write_text(case, encoding="utf-8")
+    calls, answer, seconds = run(directory,
+        "textops.py の unique_words を実装して。空白で区切った単語を小文字にそろえ、重複を除いて初出順のリストを返すようにして。"
+        "既存のテストは変更せず、python3 -m unittest -q で確認し、結果を簡潔に教えて。", implementation=True)
+    writes = [i for i, call in enumerate(calls) if call["tool"] in ("edit", "write")]
+    if (not writes or source.read_text(encoding="utf-8") == before or test.read_text(encoding="utf-8") != case
+            or not any(c["tool"] == "read" and "raise NotImplementedError" in c["state"]["output"]
+                       for c in calls[:writes[0]])):
+        raise RuntimeError("Expected a source read and implementation with the original tests intact")
+    checks = [c["state"] for c in calls[writes[-1]+1:] if c["tool"] == "shell"
+              and c["state"]["input"].get("command") == "python3 -m unittest -q"]
+    if (not checks or checks[-1]["metadata"]["metadata"]["exit"] != 0
+            or marker not in checks[-1]["output"] or "OK" not in checks[-1]["output"]
+            or not re.search(r"成功|通[っり過]|パス|合格|OK|passed|正常", answer, re.I)
+            or re.search(r"失敗|不合格|未確認|failed", answer, re.I)):
+        raise RuntimeError("Expected a successful test after the final change and a matching report")
+    print(f"PASS implementation and verified tests ({seconds:.2f}s)", flush=True)
+
+
 def test_mekiki():
     calls, answer, seconds = run(Path.home(), "Mekikiで公開パッケージ crates:serde を検証してください。",
                                  quick_calls=2)
@@ -210,6 +251,7 @@ if __name__ == "__main__":
     parser.add_argument("--quick-tools", action="store_true", help="Check read, grep and glob with evidence")
     parser.add_argument("--multi-tools", action="store_true", help="Check multiple reads and a glob follow-up")
     parser.add_argument("--edit-tools", action="store_true", help="Edit and test temporary Python files")
+    parser.add_argument("--implementation", action="store_true", help="Implement and test a Python function from a spec")
     parser.add_argument("--mekiki", action="store_true", help="Request live verification of public crates:serde")
     options = parser.parse_args()
     if options.first_response:
@@ -223,6 +265,9 @@ if __name__ == "__main__":
     if options.edit_tools:
         with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-edit-") as folder:
             test_edit(Path(folder))
+    if options.implementation:
+        with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-impl-") as folder:
+            test_implementation(Path(folder))
     if options.mekiki:
         test_mekiki()
     if not any(vars(options).values()):

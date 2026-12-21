@@ -289,6 +289,48 @@ class HTTP(unittest.TestCase):
         self.assertEqual(self.server.review.review.call_count, 2)
         self.assertEqual(decide.call_count, 2)
 
+    @patch("gateway.answer.decide", side_effect=[("keep", ""), ("retry", "NONE"), ("keep", "")])
+    @patch("gateway.render_text", return_value={"prompt": "text only"})
+    @patch("gateway.select_tool", return_value=None)
+    def test_implementation_opt_out_deferred_read_and_text_only_repair(self, vote, render, decide):
+        client = MagicMock()
+        reply = client.getresponse.return_value
+        reply.status = 200
+        chat = gateway.dump({"choices": [{"finish_reason": "stop", "message": {"content": "draft"}}]})
+        reply.read.side_effect = [chat, chat, gateway.dump(dict(
+            content="revised", stop=True, stop_type="eos", tokens_evaluated=32, tokens_predicted=2, truncated=False))]
+        self.server.answers = self.server.stable_prefix = self.server.quick_tools = self.server.edit_tools = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        system = dict(SYSTEM, content=SYSTEM["content"].replace("A test skill.", "Other metadata. " * 30))
+        user = dict(USER, content="src/parser.py のパーサーを実装して")
+        read = dict(type="function", function=dict(name="read", parameters=dict(
+            type="object", properties={"path": {"type": "string"}}, required=["path"])))
+        req = dict(REQUEST, messages=[system, user], tools=[read, dict(type="function", function={"name":"edit"})])
+        for enabled in (False, True):
+            self.server.code_tasks = enabled
+            conn = gateway.Local("localhost", timeout=3)
+            conn.path = self.path
+            self.addCleanup(conn.close)
+            with patch("gateway.Local", return_value=client):
+                conn.request("POST", gateway.CHAT, gateway.dump(req),
+                             {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
+                res = conn.getresponse()
+                self.assertEqual(res.status, 200)
+                result = json.loads(res.read())["choices"][0]["message"]
+            self.assertEqual(result, dict(role="assistant", content="revised" if enabled else "draft"))
+        vote.assert_called_once()
+        self.assertEqual(vote.call_args.args[2].name, "read")
+        before, after, retry = client.request.call_args_list
+        self.assertEqual([c.args[1] for c in (before, after, retry)], [gateway.CHAT, gateway.CHAT, "/completion"])
+        self.assertIn("Other metadata.", json.loads(before.args[2])["messages"][0]["content"])
+        compact = json.loads(after.args[2])
+        self.assertNotIn("Other metadata.", compact["messages"][0]["content"])
+        self.assertEqual(compact["tools"], req["tools"])
+        self.assertEqual(render.call_args.args[1]["messages"][:-1], compact["messages"])
+        self.assertEqual(decide.call_count, 3)
+        self.assertEqual(self.server.review.review.call_count, 2)
+
     @patch("gateway.answer.decide", side_effect=[("retry", "NONE"), ("keep", "")])
     @patch("gateway.render_text", return_value={"prompt": "text only"})
     def test_first_text_retry_preserves_template_but_cannot_issue_calls(self, render, decide):
