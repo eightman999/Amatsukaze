@@ -4,6 +4,10 @@ A local AI assistant with Mio's 3D interface. Kamimusuhi keeps the conversation 
 
 [日本語](README.md) · [Setup](docs/amatsukaze.md) · [Measurements and limitations](evaluation/fusion/README.md) · [3D assets](scripts/mio_humanoit/LICENSES.md)
 
+## Terminal preview for Windows x64, Linux x64 and macOS
+
+Use `amatsukaze` for local chat, `--serve` for an authenticated loopback server or `--connect` for a terminal without Python or weights. The server stores conversation history in memory. The client can also use an existing Kamimusuhi resident. See the [terminal guide](docs/portable.md) for SSH forwarding, CPU and CUDA options, and validation limits.
+
 ## Getting started
 
 Use Rust 1.92 and Bash. Run `scripts/demo-local` to check continuity against a temporary fixture without model weights. Run `bash scripts/ci-local.sh` for the local checks.

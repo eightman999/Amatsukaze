@@ -8,6 +8,10 @@ Kamimusuhi が個体と会話記録を保持し、Minidora Swarm・Miidu・Babel
 
 ---
 
+## Windows x64・Linux x64・Mac の共通端末版
+
+[準備とサーバー接続](docs/portable.md) に従い、1台で会話する場合は `amatsukaze`、推論側は `--serve`、操作側は `--connect` を使います。接続専用のPCには重みも Python も不要です。新しいサーバーの履歴はメモリ上にあり、Kamimusuhi の既存個体にも接続できます。実際の推論と端末間の通信は未検証です。
+
 ## 1. まず試す（モデル不要）
 
 **必要環境**: Rust 1.92 / Bash
@@ -45,7 +49,7 @@ scripts/amatsukaze --open --checkpoint .local/minidora.safetensors --no-writer
 | 数値計算・推論 | C++20 / Objective-C++（数値処理・Core ML） |
 | UI・3D 表示 | JavaScript / WebGL / Three.js / Humanoit |
 
-Python 環境は不要です。
+Mac の標準構成では Python 環境は不要です。共通端末版ではモデルを実行する側で PyTorch を使います。
 
 ## 4. 検証入口
 

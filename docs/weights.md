@@ -1,5 +1,7 @@
 # Amatsukaze のモデルと重み
 
+Windows・Linux・Mac の [共通端末版](portable.md) は `--prepare` で Minidora も取得します。既存の重みを使う場合は `--checkpoint FILE` を指定します。接続専用の端末では重みは不要です。
+
 **Mac で澪を動かすとき、先に用意する重みは Minidora GLA の1ファイルだけです。** 残りの必須モデルは `--prepare` が取得します。固定応答で会話の引き継ぎだけを試す場合は、重みなしで `scripts/demo-local` を実行できます。
 
 | 必要な場面 | 用意するもの | ファイル容量の目安 |

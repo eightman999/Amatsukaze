@@ -1,6 +1,7 @@
 # Amatsukaze のドキュメント
 
 - [起動、モデル、記憶、3Dと接続範囲](amatsukaze.md)
+- [Windows・Linux・Mac 共通端末と API](portable.md) ・ CPU と CUDA、変換と照合、検証範囲
 - [モデルの重みを用意する](weights.md) ・ Minidora の入手先、自動取得の範囲、容量、任意の Qwen と AXIOM
 - [統合の実測値と失敗例、参考文献](../evaluation/fusion/README.md)
 - [澪の表示と操作](../scripts/mio_humanoit/VIEWER.md) ・ [制作データ](../scripts/mio_humanoit/BUILD.md)
