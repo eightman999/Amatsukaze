@@ -18,6 +18,8 @@ from http.server import BaseHTTPRequestHandler
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer
+import read_tools
+import evidence
 from context import Swarm, select
 from deliberation import Deliberation, interactive, personal_question
 from muse_stream import read_completion
@@ -197,6 +199,63 @@ def native_result(raw, notify):
                 usage=dict(prompt_tokens=prompt, completion_tokens=output, total_tokens=prompt+output))
 
 
+def select_tool(upstream, body, offer, wait, progress):
+    """Muse chooses an exact invocation or defers to ordinary tool generation."""
+    selector = Local("localhost", timeout=600)
+    selector.path = upstream
+    try:
+        params = render_text(upstream, offer.ballot(body))
+        params.update(grammar="root ::= [01]", n_predict=1)
+        selector.request("POST", "/completion", dump(params), {"Content-Type": "application/json"})
+        reply = wait(selector)
+        if reply.status != 200:
+            return None
+        raw = loads(reply.read(6 * MAX_BODY))
+        if (raw.get("content") != "1" or raw.get("tokens_predicted") != 1
+                or raw.get("stop_type") != "limit" or raw.get("truncated") is not False):
+            return None
+        result = native_result(raw, progress)
+        choice = result["choices"][0]
+        choice.update(message={"role": "assistant", "content": "", "tool_calls": [offer.call()]},
+                      finish_reason="tool_calls")
+        return result
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, http.client.HTTPException):
+        return None
+    finally:
+        selector.close()
+
+
+def quick_request(req, body, turn, server, wait, progress):
+    """Return (proposed reply, ready for text). Never execute a client tool here."""
+    public = server.mekiki and read_tools.public_request(turn.question)
+    target = None
+    if public:
+        proposal, target = read_tools.mekiki(body, turn.question, turn.mode, loads)
+    else:
+        proposal = read_tools.first_request(req, body, turn.mode)
+    if proposal:
+        progress("Muse が読み取り候補を確認中")
+        result = select_tool(server.upstream, body, proposal, wait, progress)
+        if result:
+            progress("読み取り要求を高速生成")
+            return result, False
+        if not public:
+            progress("通常のツール選択に切り替え")
+            return None, False
+    if public:
+        # Even when the lookup is denied, never retry via unrestricted Code Mode.
+        turn.mekiki = ""
+        if target:
+            turn.mekiki, turn.tool = evidence.oss_summary(turn.tool, target, loads)
+            turn.engine = server.engine
+        msg = {"role": "assistant", "content": turn.mekiki or "検証結果を確認できません。"}
+        return {"choices": [{"message": msg, "finish_reason": "stop"}]}, False
+    finished = turn.tool is not None and read_tools.completed(turn.question, body, loads)
+    if finished:
+        turn.engine = server.engine
+    return None, finished
+
+
 def reviewed_answer(team, turn, body, result, repeat, notify):
     choice = result["choices"][0]
     if choice["message"].get("tool_calls"):
@@ -207,12 +266,17 @@ def reviewed_answer(team, turn, body, result, repeat, notify):
     for attempt in range(2):
         notify("回答審査 · Kamimusuhi が根拠を照合、MiniDora が比較、Muse が再判定")
         decision, value = answer.decide(team, turn, choice["message"]["content"])
+        if turn.proof:
+            notify("Babelea · " + {"checked":"照合完了", "conflict":"根拠と不一致",
+                                   "unavailable":"照合できません"}[turn.proof])
+        if turn.mekiki is not None:
+            notify("Mekiki · " + ("検証結果を照合" if turn.mekiki else "検証結果を確認できません"))
         if decision != "retry":
             if decision != "keep":
                 choice["message"]["content"] = value
                 choice["finish_reason"] = "stop"
             notify("回答審査 · " + {"keep": "採用", "reference": "確認済みの記録を採用",
-                                      "abstain": "根拠が更新されたため保留"}[decision])
+                                      "oss": "検証結果を採用", "abstain": "根拠不足のため保留"}[decision])
             return ("revised-" if attempt else "") + decision
         if attempt or choice["finish_reason"] == "length":
             choice["message"]["content"] = "回答の根拠を確認できませんでした。条件をもう少し教えてください。"
@@ -384,6 +448,17 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 retry.close()
 
+        def wait(connection):
+            if stream:
+                while not poll.select([connection.sock], [], [], 10)[0]:
+                    if time.monotonic() - start >= connection.timeout:
+                        raise TimeoutError()
+                    if show:
+                        notify("応答待ち")
+                    else:
+                        self.wfile.write(b": waiting\n\n")
+            return connection.getresponse()
+
         try:
             if stream:
                 self.send_response_only(200)
@@ -418,34 +493,30 @@ class Handler(BaseHTTPRequestHandler):
             if show:
                 notify("ツール結果を受信、Muse に送信" if body["messages"][-1]["role"] == "tool"
                        else "Muse に送信")
-            fast = None
+            fast = raw = None
+            finished = False
             if turn:
                 turn.mode = mode
-                if answer.direct_text(turn.question, mode, body["messages"]):
+                if self.server.quick_tools:
+                    raw, finished = quick_request(req, body, turn, self.server, wait, progress)
+                if raw is None and (finished or answer.direct_text(turn.question, mode, body["messages"])):
                     try:
                         fast = render_text(self.server.upstream, body)
                     except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError):
                         progress("通常の生成経路に切り替え")
-            client.request("POST", "/completion" if fast else CHAT, dump(fast or body),
-                           {"Content-Type": "application/json"})
-            if stream:
-                # Keep slow or queued requests alive before upstream headers arrive.
-                while not poll.select([client.sock], [], [], 10)[0]:
-                    if time.monotonic() - start >= client.timeout:
-                        raise TimeoutError()
-                    if show:
-                        notify("応答待ち")
-                    else:
-                        self.wfile.write(b": waiting\n\n")
-            reply = client.getresponse()
-            if reply.status != 200:
-                raise ValueError("upstream")
-            if fast:
-                raw = native_result(loads(reply.read(6 * MAX_BODY)), progress)
-            elif show:
-                raw = read_completion(reply, loads, notify, start, client.timeout)
-            else:
-                raw = loads(reply.read(MAX_BODY))
+            selected = raw is not None
+            if not selected:
+                client.request("POST", "/completion" if fast else CHAT, dump(fast or body),
+                               {"Content-Type": "application/json"})
+                reply = wait(client)
+                if reply.status != 200:
+                    raise ValueError("upstream")
+                if fast:
+                    raw = native_result(loads(reply.read(6 * MAX_BODY)), progress)
+                elif show:
+                    raw = read_completion(reply, loads, notify, start, client.timeout)
+                else:
+                    raw = loads(reply.read(MAX_BODY))
             result = complete(body, raw)
             if turn:
                 outcome = reviewed_answer(self.server.review, turn, body, result, repeat, progress)
@@ -455,7 +526,7 @@ class Handler(BaseHTTPRequestHandler):
                 notify(f"ツール呼び出し {count}件を OpenCode に送信" if count else "回答を受信")
             choice = result["choices"][0]
             print("route=%s review=%s answer=%s fast=%d inputs=%d tools=%d finish=%s elapsed=%.2fs" % (
-                "memory" if memory else "muse", mode, outcome, bool(fast), len(body["messages"]),
+                "memory" if memory else "muse", mode, outcome, bool(fast or selected), len(body["messages"]),
                 len(body.get("tools", [])), choice["finish_reason"], time.monotonic() - start), flush=True)
         except (OSError, ValueError, http.client.HTTPException, TypeError, IndexError, KeyError,
                 RecursionError, AttributeError, subprocess.SubprocessError) as exc:
@@ -481,6 +552,9 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     progress = False
     review = None
     answers = False
+    quick_tools = False
+    mekiki = False
+    engine = None
 
     def handle_error(self, request, client_address):
         print("Gateway request interrupted", file=sys.stderr)
@@ -508,6 +582,12 @@ def main():
                                          lambda params: muse_vote(server.upstream, params))
         server.answers = os.environ.get("MIO_ANSWER_REVIEW") == "1"
         require(not server.answers or server.review is not None)
+        server.quick_tools = os.environ.get("MIO_QUICK_TOOLS") == "1"
+        server.mekiki = os.environ.get("MIO_MEKIKI") == "1"
+        require(not server.quick_tools or server.answers)
+        require(not server.mekiki or (server.quick_tools and os.environ.get("MIO_EVIDENCE_ENGINE")))
+        if engine := os.environ.get("MIO_EVIDENCE_ENGINE"):
+            server.engine = evidence.check_binary(Path(engine))
         print("MiniDora Swarm ready on CPU", flush=True)
         server.serve_forever()
 

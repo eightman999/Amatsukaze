@@ -85,7 +85,7 @@ def interactive(req, headers):
 def tool_task(s):
     return bool(re.search(
         r"ツール|ファイル|実装|ソース|コード|調べて|開いて|書き込|読んで|"
-        r"(?:read|grep|git|search|execute|write)\b", s, re.I))
+        r"(?:read|glob|grep|git|search|execute|write|mekiki)\b", s, re.I))
 
 
 def personal_question(s):

@@ -5,6 +5,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import evidence
 from deliberation import assignment, personal_question, tool_task
 
 
@@ -50,6 +51,9 @@ class Turn:
     mode: str = "direct"
     record: dict | None = None
     tool: str | None = None
+    engine: Path | None = None
+    proof: str | None = None
+    mekiki: str | None = None
 
     def select(self, row):
         self.record = row
@@ -95,7 +99,12 @@ def ballot(turn, draft, other, report, first):
 
 def decide(team, turn, draft):
     """Return keep, reference, retry or abstain. A similarity score alone proves nothing."""
-    report = assess(team.root, turn, draft)
+    report = dict(assess(team.root, turn, draft))
+    if turn.engine and turn.tool is not None:
+        turn.proof = evidence.verify(turn.engine, draft, turn.tool)
+        report["babelea"] = turn.proof
+        if turn.proof == "conflict":
+            report["reason"] = "GROUNDING"
     other = (value_of(turn.record) if turn.record else
              "確認できる記録がありません。" if turn.mode == "missing" else
              "根拠が足りないため、もう一度確認する必要があります。")
@@ -114,6 +123,13 @@ def decide(team, turn, draft):
     vote = team.vote(ballot(turn, draft, other, report, first))
     if type(vote) is not int or vote not in (0, 1):
         raise ValueError("invalid answer vote")
+    if turn.mekiki is not None:
+        if (not turn.mekiki or turn.proof != "checked" or turn.mekiki != draft
+                or report["reason"] != "NONE" or (vote and first == 1)):
+            return "abstain", "対象と検証結果を照合できませんでした。導入可否は未確認です。"
+        return "oss", turn.mekiki
+    if turn.proof == "unavailable":
+        return "abstain", "ツールの出力と回答を照合できませんでした。実行結果を確認してください。"
     if turn.record:
         live = team.snapshot(turn.question.strip()[:512], None)["candidates"]
         if turn.record not in live:
