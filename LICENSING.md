@@ -21,7 +21,7 @@ In particular, raw or derived research data must carry provenance sufficient to 
 - transformation or derivation steps;
 - whether redistribution is permitted.
 
-See [`data/README.md`](./data/README.md) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+See [Kamimusuhi’s research data policy](https://github.com/eightman999/kamimusuhi/blob/afbdf5cb0411e5908e6b93d153892e3cec4abf6d/data/README.md) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
 ## Papers and publication artifacts
 

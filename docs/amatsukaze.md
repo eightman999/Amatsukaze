@@ -4,15 +4,15 @@ Kamimusuhi が個体と履歴を保ち、Minidora Swarm が日本語の検索と
 
 ## この Mac で起動
 
-準備済みの環境では [Amatsukaze.command](../scripts/Amatsukaze.command) を Finder で開きます。ターミナルならリポジトリ直下で以下を実行します。
+初回は[重みの入手と配置](weights.md)に従って Minidora を用意し、`--prepare` と `--check` を実行します。準備済みならリポジトリ直下で次のコマンドを実行します。Minidora が既定の場所にある場合は [Amatsukaze.command](../scripts/Amatsukaze.command) も使えます。
 
 ```bash
-scripts/amatsukaze --open
+scripts/amatsukaze --open --checkpoint .local/minidora.safetensors --no-writer
 ```
 
 - 個体用の画面は [127.0.0.1 の 18763 番](http://127.0.0.1:18763/) です。18764 番は内部の文章モデル用です。どちらもループバックだけで待ち受けます。終了は起動したターミナルで Ctrl+C を押します。
 - 初回は `.local/fusion/individual` に専用の個体を作ります。再開時には同じ設定と保存先を照合します。既存の常駐ノード、認証情報、ユーザー設定は引き継ぎません。通常の起動でモデルの取得や SSH は行いません。
-- 保存を残さず試すときは `scripts/amatsukaze --temporary --open` です。空きポートと専用の一時領域を使い、通常終了時に個体を片付けます。モデル、コンパイルキャッシュ、ブラウザ設定は残ります。
+- 保存を残さず試すときは上のコマンドに `--temporary` を加えます。空きポートと専用の一時領域を使い、通常終了時に個体を片付けます。モデル、コンパイルキャッシュ、ブラウザ設定は残ります。
 - 登録前の個体でポートを変える場合は `--port 19763 --provider-port 19764` のように両方を指定します。既存の設定と違うポートやモデルのまま再開しようとした場合は停止します。個体を初期化し直す必要はありません。
 - 共有マシンでは別プロセスもループバックへ接続できます。ポートを公開しないでください。画面の会話切替はアクセス制御には使えません。
 
@@ -68,17 +68,14 @@ scripts/amatsukaze --open
 
 Apple Silicon の Mac、Rust 1.92、Xcode Command Line Tools、Bash を使用します。Rust が準備、評価、通信、GLB 処理を担当します。数値処理は C++20 と Accelerate、Apple の Core ML との接続は Objective-C++ です。ブラウザは JavaScript と WebGL を使います。この起動経路、評価とテストに Python 環境は不要です。
 
-1. Minidora の重みは `../../minidora/2026-12-14/work/master/hf/model.safetensors` を既定にしています。[固定した SHA-256](../scripts/fusion/sources.lock.json) と合うローカルのファイルが必要です。別の場所なら各コマンドに `--checkpoint PATH` を加えます。
-2. 新しい環境だけ `scripts/amatsukaze --prepare` を実行します。ネットワークを使い、[固定版](../scripts/fusion/models.lock.json) の不足分と CLI のソースを取得します。Git、curl、tar、make、Cargo を使います。既存の R0 と JevLite のパッケージがあればリンクを再利用します。不一致は上書きせず停止します。Akebono は同梱の演算グラフと検証した重みから組み立てます。
-3. 任意の追加モデルは既存の `../../data/models/gaze-lab/qwen35_4b/Qwen3.5-4B-Q4_K_M.gguf` を参照します。[対象ビルド](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/main/Qwen3.5-4B-Q4_K_M.gguf) を別の場所から使うときは `--writer FILE` を指定します。ビルド時に Homebrew の llama.cpp、ggml、json-c が必要です。自動取得はしません。
-4. モデルと CLI は既定で `.local/fusion` にあります。`--home DIR` を使う場合、セットアップから起動まで同じディレクトリを指定します。モデルのハッシュ、CLI のバージョン、Core ML の再構成を次のコマンドで照合できます。
+[モデルの重みと保存先](weights.md)に、配布元、容量、初回準備、任意の作文モデルの設定をまとめています。以下は準備後の検証例です。`--check-export` は Akebono の Core ML パッケージを一時領域で再構成して照合します。`--home DIR` で保存先を変えた場合は、準備と検証、起動で同じパスを指定してください。
 
 ```bash
-scripts/amatsukaze --check
-scripts/amatsukaze --check-export
+scripts/amatsukaze --check --checkpoint .local/minidora.safetensors
+scripts/amatsukaze --check-export --checkpoint .local/minidora.safetensors
 scripts/amatsukaze --test
-scripts/amatsukaze --smoke --no-writer
-scripts/amatsukaze --ui-check
+scripts/amatsukaze --smoke --no-writer --checkpoint .local/minidora.safetensors
+scripts/amatsukaze --ui-check --checkpoint .local/minidora.safetensors
 ```
 
 `--diagnostics` は経路、根拠の識別子や数値、時間を標準エラーに出します。会話、識別子、保管先が含まれうるローカルのログは共有前に確認してください。`--ui-check` と `--viewer-check` はローカルの Chrome を一時プロファイルで起動します。`scripts/check-docs` はリンクとコマンド例の文法、`scripts/ci-local.sh` はワークスペースのテストまで検査します。
@@ -93,6 +90,6 @@ Fusion の標準設定では外部調査を有効にしていません。既存�
 
 以下の `mio-axiom` は既定の SSH 別名です。手元で別名を登録している場合は、`--home` で指定した場所（既定は `.local/fusion`）の `axiom-host` に許可する別名を1行だけ保存し、コマンドにも同じ別名を指定します。SSH の設定や鍵はリポジトリには入れません。
 
-`scripts/amatsukaze --temporary --open --axiom-host mio-axiom` は起動時に SSH 接続を開始します。接続先がスリープ中なら起動する可能性があります。接続後に `/deep フランスの首都は？` と入力すると、接頭辞を除く本文を送ります。過去の会話、画面、アバター、個体データは添付しません。機密情報は入力しないでください。接続しないモードでは自動エスカレーションはありません。
+`scripts/amatsukaze --temporary --open --checkpoint .local/minidora.safetensors --axiom-host mio-axiom` は起動時に SSH 接続を開始します。接続先がスリープ中なら起動する可能性があります。接続後に `/deep フランスの首都は？` と入力すると、接頭辞を除く本文を送ります。過去の会話、画面、アバター、個体データは添付しません。機密情報は入力しないでください。接続しないモードでは自動エスカレーションはありません。
 
 接続先の構成、使用量、再現の制限は [AXIOM の手順](../scripts/fusion/axiom/README.md) を参照してください。
