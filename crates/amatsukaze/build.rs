@@ -3,7 +3,9 @@ use std::{env, path::PathBuf, process::Command};
 fn main() {
     println!("cargo:rerun-if-changed=native");
     println!("cargo:rustc-check-cfg=cfg(mio_local_writer)");
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
+    if env::var_os("CARGO_FEATURE_MAC_NATIVE").is_none()
+        || env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos")
+    {
         return;
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo OUT_DIR")).join("mio-models");

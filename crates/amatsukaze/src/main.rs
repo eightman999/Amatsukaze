@@ -281,7 +281,7 @@ fn main() -> Result<()> {
     // The CLI is identical on all hosts. The existing Mac launcher opts
     // into the native resident explicitly, including for --prepare/--check.
     match args.peek().map(String::as_str) {
-        Some("--mac-native") if cfg!(target_os = "macos") => {
+        Some("--mac-native") if cfg!(all(target_os = "macos", feature = "mac-native")) => {
             args.next();
         }
         Some("--portable") => return portable::run(args.skip(1)),

@@ -174,6 +174,9 @@ impl Agent {
         order.truncate(k);
         Ok(order)
     }
+    pub fn usage(&self, q: &str, answer: &mut String, limit: usize) -> Result<(Value, bool)> {
+        self.models.usage(q, answer, limit)
+    }
     pub fn forget_vectors(&mut self) {
         self.models.forget_vectors();
     }

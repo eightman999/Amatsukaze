@@ -1,4 +1,5 @@
-//! Offline terminal session. No resident, listener, browser, or external writer.
+//! Local terminal, authenticated loopback server, or weights-free client.
+mod api;
 use crate::{agent::Agent, assets, envelope, models::Models};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -13,6 +14,8 @@ use std::{
 const LOCK: &str = include_str!("../../../scripts/fusion/portable/lock.json");
 const HELP: &str = "Amatsukaze 端末版（Windows / Linux / macOS）
   amatsukaze [--device auto|cpu|cuda] [--home DIR] [--checkpoint FILE]
+  --serve PORT --token-file FILE   ループバック上の会話サーバー
+  --connect PORT [--token-file FILE] [--subject NAME] [--model ID]   重み不要の端末
   --python FILE    PyTorch を入れた Python（既定 Windows は python、それ以外は python3）
   --prepare        Minidora など固定した公開資材を取得し、変換する
   --check          ファイルの照合のみ。Python やモデルは起動しない
@@ -22,6 +25,8 @@ const HELP: &str = "Amatsukaze 端末版（Windows / Linux / macOS）
 #[derive(Debug, PartialEq)]
 enum Mode {
     Chat,
+    Serve(u16),
+    Connect(u16),
     Check,
     Prepare,
     Verify,
@@ -34,6 +39,9 @@ struct Options {
     python: PathBuf,
     device: String,
     mode: Mode,
+    token_file: Option<PathBuf>,
+    subject: String,
+    model: Option<String>,
 }
 
 fn parse(args: impl IntoIterator<Item = String>) -> Result<Options> {
@@ -42,6 +50,9 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Options> {
     let mut python = PathBuf::from(if cfg!(windows) { "python" } else { "python3" });
     let mut device = String::from("auto");
     let mut mode = Mode::Chat;
+    let mut subject = String::from("local-user");
+    let mut model = None;
+    let mut token_file = None;
     let mut args = args.into_iter();
     let mut seen = std::collections::HashSet::new();
     while let Some(arg) = args.next() {
@@ -52,6 +63,9 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Options> {
                 .with_context(|| format!("{arg} に値が必要です"))
         };
         match arg.as_str() {
+            "--token-file" => token_file = Some(PathBuf::from(value()?)),
+            "--subject" => subject = value()?,
+            "--model" => model = Some(value()?),
             "--home" => home = value()?.into(),
             "--checkpoint" => checkpoint = Some(PathBuf::from(value()?)),
             "--python" => python = value()?.into(),
@@ -59,6 +73,15 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Options> {
             _ => {
                 ensure!(mode == Mode::Chat, "モードは1つだけ指定してください");
                 mode = match arg.as_str() {
+                    "--serve" | "--connect" => {
+                        let port = value()?.parse::<u16>()?;
+                        ensure!(port != 0, "port must be positive");
+                        if arg == "--serve" {
+                            Mode::Serve(port)
+                        } else {
+                            Mode::Connect(port)
+                        }
+                    }
                     "--check" => Mode::Check,
                     "--prepare" => Mode::Prepare,
                     "--verify-models" => Mode::Verify,
@@ -72,6 +95,29 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Options> {
         matches!(device.as_str(), "auto" | "cpu" | "cuda"),
         "device は auto / cpu / cuda"
     );
+    ensure!(api::valid_subject(&subject), "invalid subject");
+    ensure!(
+        model
+            .as_ref()
+            .is_none_or(|m| m.len() <= 160 && m.bytes().all(|b| b.is_ascii_graphic())),
+        "invalid model"
+    );
+    match mode {
+        Mode::Connect(_) => ensure!(
+            !["--device", "--checkpoint", "--home", "--python"]
+                .iter()
+                .any(|k| seen.contains(*k)),
+            "端末側で推論オプションは使えません"
+        ),
+        Mode::Serve(_) => ensure!(
+            token_file.is_some() && !seen.contains("--subject") && model.is_none(),
+            "サーバーには --token-file が必要です。会話名とモデルは端末で指定します"
+        ),
+        _ => ensure!(
+            token_file.is_none() && !seen.contains("--subject") && model.is_none(),
+            "接続オプションには --serve または --connect が必要です"
+        ),
+    }
     let default_checkpoint = checkpoint.is_none();
     let checkpoint = checkpoint.unwrap_or_else(|| home.join("models/minidora.safetensors"));
     Ok(Options {
@@ -81,6 +127,9 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Options> {
         python,
         device,
         mode,
+        token_file,
+        subject,
+        model,
     })
 }
 
@@ -201,11 +250,10 @@ impl Memory {
     }
 }
 
-fn chat(mut agent: Agent) -> Result<()> {
-    let mut memory = Memory::default();
+fn terminal(mut reply: impl FnMut(&str) -> Result<String>) -> Result<()> {
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
-    eprintln!("澪  端末内の一時会話です。/clear で消去、/quit で終了します。");
+    eprintln!("澪  1行ずつ入力してください。/quit で終了します。");
     loop {
         let mut line = String::new();
         if (&mut input).take(8195).read_line(&mut line)? == 0 {
@@ -216,26 +264,55 @@ fn chat(mut agent: Agent) -> Result<()> {
         match q {
             "" => continue,
             "/quit" => break,
-            "/clear" => {
-                memory = Memory::default();
-                agent.forget_vectors();
-                eprintln!("会話履歴を消去しました。");
-                continue;
-            }
             _ => {}
         }
-        let turn = envelope::local_turn(q, &memory.rows)?;
-        let (answer, _) = agent.reply(&turn)?;
-        writeln!(output, "{answer}")?;
+        ensure!(q.len() <= 8192 && !q.contains('\0'), "invalid input");
+        let text = reply(q)?;
+        // A remote provider must not be able to send terminal escape sequences.
+        let clean: String = text
+            .chars()
+            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+            .collect();
+        writeln!(output, "{clean}")?;
         output.flush()?;
-        memory.remember(q, &answer);
     }
     Ok(())
 }
 
+fn chat(mut agent: Agent) -> Result<()> {
+    let mut memory = Memory::default();
+    terminal(|q| {
+        if q == "/clear" {
+            memory = Memory::default();
+            agent.forget_vectors();
+            return Ok("会話履歴を消去しました。".into());
+        }
+        if q == "/history" {
+            return Ok(memory
+                .rows
+                .iter()
+                .map(|v| v["text"].as_str().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join("\n"));
+        }
+        let turn = envelope::local_turn(q, &memory.rows)?;
+        let (answer, _) = agent.reply(&turn)?;
+        memory.remember(q, &answer);
+        Ok(answer)
+    })
+}
+
 pub fn run(args: impl IntoIterator<Item = String>) -> Result<()> {
     let opts = parse(args)?;
+    let token = opts
+        .token_file
+        .as_deref()
+        .map(api::read_token)
+        .transpose()?;
     match opts.mode {
+        Mode::Connect(port) => {
+            return api::client(port, token.as_deref(), &opts.subject, opts.model.as_deref());
+        }
         Mode::Help => {
             println!("{HELP}");
             return Ok(());
@@ -277,12 +354,49 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<()> {
         println!("{}", models.verify()?);
         return Ok(());
     }
-    chat(Agent::new(models, None, None)?)
+    let agent = Agent::new(models, None, None)?;
+    match opts.mode {
+        Mode::Serve(port) => api::serve(port, token.as_deref().context("missing token")?, agent),
+        _ => chat(agent),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_and_terminal_options_are_separate() {
+        let args = |s: &str| parse(s.split_whitespace().map(String::from));
+        assert_eq!(
+            args("--connect 18000 --subject desk").unwrap().mode,
+            Mode::Connect(18000)
+        );
+        assert_eq!(
+            args("--serve 18000 --token-file file --device cpu")
+                .unwrap()
+                .mode,
+            Mode::Serve(18000)
+        );
+        assert_eq!(
+            args("--connect 18000 --model kamimusuhi")
+                .unwrap()
+                .model
+                .as_deref(),
+            Some("kamimusuhi")
+        );
+        for invalid in [
+            "--connect 0",
+            "--connect 1 --serve 2",
+            "--serve 1",
+            "--connect 2 --device cuda",
+            "--connect 1 --subject all",
+            "--token-file file",
+            "--serve 0.0.0.0:1234 --token-file file",
+        ] {
+            assert!(args(invalid).is_err(), "{invalid}");
+        }
+    }
 
     #[test]
     fn portable_options_are_local_and_unambiguous() {
@@ -358,6 +472,9 @@ mod tests {
             python: "not-a-program".into(),
             device: "cpu".into(),
             mode: Mode::Prepare,
+            token_file: None,
+            subject: "local-user".into(),
+            model: None,
         };
         assert!(prepare(&opts).is_err());
         assert_eq!(fs::read(dest.join("chat.json"))?, b"{}");

@@ -216,6 +216,24 @@ impl Jev {
     pub fn encode(&self, t: &str) -> Vec<u32> {
         self.0.encode(t)
     }
+    // Cut before storing the expression. Byte fallback can split a UTF-8
+    // character. Keep the exact original substring, including literal ▁.
+    pub fn bound(&self, text: &mut String, limit: usize) -> Result<(usize, bool)> {
+        let ids = self.encode(text);
+        if ids.len() <= limit {
+            return Ok((ids.len(), false));
+        }
+        for end in (limit.saturating_sub(3)..=limit).rev() {
+            if let Ok(prefix) = self.0.decode(&ids[..end]) {
+                let chars = prefix.chars().count();
+                let (cut, _) = text.char_indices().nth(chars).context("token boundary")?;
+                text.truncate(cut);
+                ensure!(!text.trim().is_empty(), "empty token prefix");
+                return Ok((end, true));
+            }
+        }
+        bail!("invalid token prefix")
+    }
 }
 
 #[cfg(test)]

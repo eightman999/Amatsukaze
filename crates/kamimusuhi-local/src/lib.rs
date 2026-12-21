@@ -17,6 +17,24 @@ pub fn loopback(
     body: Option<Value>,
     timeout: u64,
 ) -> Result<(u16, Vec<u8>)> {
+    loopback_with_token(port, path, body, timeout, None)
+}
+
+pub fn loopback_with_token(
+    port: u16,
+    path: &str,
+    body: Option<Value>,
+    timeout: u64,
+    token: Option<&str>,
+) -> Result<(u16, Vec<u8>)> {
+    let mut auth = String::new();
+    if let Some(token) = token {
+        ensure!(
+            !token.is_empty() && token.bytes().all(|b| b.is_ascii_graphic()),
+            "invalid credential"
+        );
+        auth = format!("Authorization: Bearer {token}\r\n");
+    }
     ensure!(
         path.starts_with('/') && !path.chars().any(|c| c.is_control() || c.is_whitespace()),
         "invalid path"
@@ -28,7 +46,7 @@ pub fn loopback(
     let payload = body.map(|v| v.to_string()).unwrap_or_default();
     write!(
         stream,
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{auth}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
         payload.len()
     )?;
     let mut bytes = vec![];

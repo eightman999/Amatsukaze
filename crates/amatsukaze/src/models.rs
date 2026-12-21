@@ -191,6 +191,15 @@ impl Models {
         self.vectors.insert(hash, answer.clone());
         Ok(answer)
     }
+    pub fn usage(&self, q: &str, answer: &mut String, limit: usize) -> Result<(Value, bool)> {
+        let prompt = self.jev.encode(q).len();
+        let (completion, truncated) = self.jev.bound(answer, limit)?;
+        Ok((
+            json!({"prompt_tokens":prompt, "completion_tokens":completion,
+            "total_tokens":prompt + completion}),
+            truncated,
+        ))
+    }
     pub fn forget_vectors(&mut self) {
         self.vectors.clear();
     }
