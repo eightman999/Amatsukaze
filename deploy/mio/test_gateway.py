@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import io
 from pathlib import Path
 import tempfile
 import threading
@@ -145,6 +146,7 @@ class HTTP(unittest.TestCase):
         self.addCleanup(server.server_close)
         server.digest = hashlib.sha256(b"test-token").digest()
         server.rank = lambda q, t: list(range(len(t)))
+        self.server = server
         server.subject = None
         server.upstream = self.path + '.upstream'
         self.thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
@@ -159,6 +161,45 @@ class HTTP(unittest.TestCase):
                      None if data is None else json.dumps(data), {"Authorization": "Bearer " + token})
         res = conn.getresponse()
         return res.status, json.loads(res.read())
+
+    def test_opencode_only_current_user_review_and_tool_boundary(self):
+        client = MagicMock()
+        client.getresponse.return_value.status = 200
+        client.getresponse.return_value.read.return_value = gateway.dump({
+            "choices": [{"finish_reason":"stop", "message":{"content":"ok"}}]})
+        self.server.review = MagicMock()
+        review = self.server.review.review
+        review.return_value = ("確認済みの話題", "recall")
+        headers = {"X-OpenCode-Session-ID": "fixture"}
+        prompt = dict(USER, content="好きな色は何だっけ？")
+        # Never include an old instruction, title request or tool return in writeback.
+        req = dict(REQUEST, messages=[USER, ASSISTANT, RESULT, prompt])
+
+        def invoke(body):
+            conn = gateway.Local("localhost", timeout=3)
+            conn.path = self.path
+            self.addCleanup(conn.close)
+            with patch("gateway.Local", return_value=client):
+                conn.request("POST", gateway.CHAT, gateway.dump(body),
+                             {"Authorization": "Bearer test-token", **headers})
+                res = conn.getresponse()
+                self.assertEqual(res.status, 200)
+                self.assertNotIn("確認済みの話題", res.read().decode())
+            return json.loads(client.request.call_args.args[2])
+
+        invoke(dict(req, tools=[]))
+        invoke(dict(req, messages=[USER, ASSISTANT, RESULT]))
+        review.assert_not_called()
+        sent = invoke(req)
+        self.assertEqual(review.call_args.args[0], prompt["content"])
+        self.assertEqual(sent["messages"][-2], RESULT)
+        self.assertIn("確認済みの話題", sent["messages"][-1]["content"])
+        self.assertNotIn("確認済みの話題", sent["messages"][0]["content"])
+        self.assertNotIn("tools", sent)
+        review.side_effect = TimeoutError()
+        fallback = invoke(REQUEST)
+        self.assertIn("未確認", fallback["messages"][-1]["content"])
+        self.assertEqual(fallback["tools"], [TOOL])
 
     def test_streaming_response_and_incomplete_call(self):
         for valid in (True, False):
@@ -191,6 +232,64 @@ class HTTP(unittest.TestCase):
                 self.assertIn(b'"error"', payload)
                 self.assertNotIn(b'"tool_calls"', payload)
                 self.assertNotIn(b"[DONE]", payload)
+
+    def live_stream(self, frames, done=True):
+        self.server.progress = True
+        conn = gateway.Local("localhost", timeout=2)
+        conn.path = self.path
+        self.addCleanup(conn.close)
+        data = b": private-ping\n\n" + b"".join(b"data: " + gateway.dump(frame) + b"\n\n" for frame in frames)
+        if done:
+            data += b"data: [DONE]\n\n"
+        client = MagicMock(timeout=600)
+        reply = client.getresponse.return_value
+        reply.status = 200
+        reply.readline.side_effect = io.BytesIO(data).readline
+        with patch("gateway.Local", return_value=client), patch(
+            "gateway.poll.select", return_value=([1], [], [])
+        ):
+            conn.request("POST", gateway.CHAT, gateway.dump(dict(
+                REQUEST, stream=True, stream_options={"include_usage": True})),
+                {"Authorization": "Bearer test-token"})
+            payload = conn.getresponse().read()
+        request = json.loads(client.request.call_args.args[2])
+        self.assertTrue(request["return_progress"] and request["stream"])
+        self.assertNotIn(b"private", payload)
+        return [json.loads(line[6:]) for line in payload.splitlines()
+                if line.startswith(b"data: ") and line != b"data: [DONE]"]
+
+    def test_live_progress_and_tool_assembly(self):
+        frames = [
+            {"prompt_progress": {"processed": 512, "total": 1024, "cache": 500}, "choices": []},
+            {"choices": [{"delta": {"reasoning_content": "private"}}]},
+            {"choices": [{"delta": {"tool_calls": [dict(CALL, index=0, function={
+                "name": "read", "arguments": '{"path":'})]}}]},
+            {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {
+                "arguments": '"sample.txt"}'}}]}, "finish_reason": "tool_calls"}]},
+            {"choices": [], "usage": {"completion_tokens": 42}},
+        ]
+        events = self.live_stream(frames)
+        self.assertEqual(len({e["id"] for e in events}), 1)
+        self.assertEqual(events[-1]["usage"]["completion_tokens"], 42)
+        rows = [e["choices"][0] for e in events if e["choices"]]
+        progress = "".join(row["delta"].get("reasoning_content", "") for row in rows)
+        self.assertIn("512 / 1,024", progress)
+        self.assertIn("500 再利用", progress)
+        self.assertNotIn("sample", progress)
+        self.assertEqual(rows[-2]["delta"]["tool_calls"], [dict(CALL, index=0)])
+        self.assertEqual(rows[-1]["finish_reason"], "tool_calls")
+        self.assertFalse(any("tool_calls" in row["delta"] for row in rows[:-2]))
+
+    def test_live_stream_incomplete_or_invalid(self):
+        text = {"choices": [{"delta": {"content": "private"}, "finish_reason": "stop"}]}
+        for frames, done in [([text], False), ([{"error": "private"}], True),
+                             ([{"prompt_progress": {"processed": "private", "total": 30},
+                                "choices": []}], True),
+                             ([{"choices": [{"delta": {"tool_calls": [dict(CALL, index=1)]},
+                                            "finish_reason": "tool_calls"}]}], True)]:
+            events = self.live_stream(frames, done)
+            self.assertIn("error", events[-1])
+            self.assertNotIn("tool_calls", json.dumps(events))
 
     def test_endpoint_scope(self):
         self.assertEqual(self.call(gateway.MODELS, token="wrong")[0], 401)
