@@ -43,8 +43,11 @@ class Proposal:
             return dict(body, messages=messages + [{"role":"user", "content":prompt}])
         return dict(body, messages=messages[:-1] + [dict(msg, content=msg["content"] + "\n" + prompt)])
 
-    def call(self):
-        return {"id": "call_mio_" + uuid.uuid4().hex, "type": "function",
+    def calls(self):
+        return [self.call()]
+
+    def call(self, *, prefix="call_mio_"):
+        return {"id": prefix + uuid.uuid4().hex, "type": "function",
                 "function": {"name": self.name, "arguments": json.dumps(
                     self.arguments, ensure_ascii=False, separators=(",", ":"))}}
 

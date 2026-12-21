@@ -9,7 +9,7 @@ import tempfile
 import time
 
 
-def run(directory, prompt, *, quick_calls=0):
+def run(directory, prompt, *, quick_calls=0, batches=None):
     # Leave permission decisions to the client's normal policy.
     started = time.monotonic()
     flags = ["--thinking"] if quick_calls else []
@@ -27,7 +27,7 @@ def run(directory, prompt, *, quick_calls=0):
         raise RuntimeError("Expected completed tools and a final answer")
     if quick_calls:
         trace = " ".join(e["part"]["text"] for e in events if e["type"] == "reasoning")
-        if (len(calls) != quick_calls or trace.count("高速生成") != quick_calls
+        if (len(calls) != quick_calls or trace.count("高速生成") != (batches or quick_calls)
                 or "Babelea · 照合完了" not in trace or "回答審査" not in trace):
             raise RuntimeError("Expected accelerated calls, Babelea and answer review")
     return calls, answers[-1], time.monotonic() - started
@@ -81,6 +81,46 @@ def test_quick(directory):
         print(f"PASS {name} with evidence ({seconds:.2f}s)", flush=True)
 
 
+def test_multi(directory):
+    """Check order, tool/result correspondence and a bounded dependent read."""
+    first, second, meta = [directory / name for name in ("first.txt", "second.txt", "meta.txt")]
+    report = directory / f"report-{secrets.token_hex(4)}.txt"
+
+    def check(label, prompt, expected, batches=1):
+        calls, answer, seconds = run(Path.home(), prompt, quick_calls=len(expected), batches=batches)
+        position = 0
+        for name, path, value in expected:
+            matches = [c["state"] for c in calls if c["tool"] == name and
+                       c["state"]["input"].get("path") == str(path)]
+            index = answer.find(value, position)
+            if len(matches) != 1 or value not in matches[0]["output"] or index < 0:
+                raise RuntimeError(f"Incorrect or missing {label} result for {name}")
+            position = index + len(value)
+        print(f"PASS {label} with evidence ({seconds:.2f}s)", flush=True)
+
+    def random_value(file, prefix=""):
+        value = "MIO" + secrets.token_hex(4).upper()
+        file.write_text(prefix + value + "\n", encoding="utf-8")
+        return value
+
+    check("two reads", f"readツールで {first} と {second} をそれぞれ一度読み、識別子をファイル順に答えてください。",
+          [("read", first, random_value(first)), ("read", second, random_value(second))])
+    report.write_text("sample\n", encoding="utf-8")
+    check("mixed", f"readで {first} を読み、grepで {directory} から「lookup」を検索し、"
+          f"globで {directory} から「report-*.txt」を検索して、識別子とファイル名を順番に答えてください。",
+          [("read", first, random_value(first)), ("grep", directory, random_value(meta, "lookup ")),
+           ("glob", directory, report.name)])
+    marker = random_value(report)
+    calls, answer, seconds = run(Path.home(), f"globで {directory} から「report-*.txt」を検索し、"
+                                 "見つかったファイルをreadで読んで、識別子だけ答えてください。",
+                                 quick_calls=2, batches=2)
+    if ([c["tool"] for c in calls] != ["glob", "read"] or str(report) not in calls[0]["state"]["output"]
+            or calls[1]["state"]["input"]["path"] != str(report)
+            or marker not in calls[1]["state"]["output"] or marker not in answer):
+        raise RuntimeError("Invalid glob to read exchange")
+    print(f"PASS glob to read with evidence ({seconds:.2f}s)", flush=True)
+
+
 def test_mekiki():
     calls, answer, seconds = run(Path.home(), "Mekikiで公開パッケージ crates:serde を検証してください。",
                                  quick_calls=2)
@@ -101,14 +141,18 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick-tools", action="store_true", help="Check read, grep and glob with evidence")
+    parser.add_argument("--multi-tools", action="store_true", help="Check multiple reads and a glob follow-up")
     parser.add_argument("--mekiki", action="store_true", help="Request live verification of public crates:serde")
     options = parser.parse_args()
     if options.quick_tools:
         with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-bench-") as folder:
             test_quick(Path(folder))
+    if options.multi_tools:
+        with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-multi-") as folder:
+            test_multi(Path(folder))
     if options.mekiki:
         test_mekiki()
-    if not (options.quick_tools or options.mekiki):
+    if not (options.quick_tools or options.multi_tools or options.mekiki):
         with tempfile.TemporaryDirectory() as folder:
             test_read(Path(folder))
             test_swarm(Path(folder))

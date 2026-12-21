@@ -6,6 +6,9 @@ import subprocess
 import tempfile
 
 
+MAX_OUTPUT = 256 * 1024
+
+
 def check_binary(path):
     if (not path.is_absolute() or path.is_symlink() or not path.is_file()
             or not os.access(path, os.X_OK) or path.stat().st_mode & 0o022):
@@ -19,11 +22,14 @@ def verify(engine, draft, output):
     Pass only the reply and its current evidence through stdin. Do not use
     engine-generated replacement text, grant tool access, or promote claims.
     """
-    if not output.strip() or len(output.encode()) > 256 * 1024 or len(draft.encode()) > 64 * 1024:
+    parts = (output,) if isinstance(output, str) else output
+    if (not parts or any(not item.strip() for item in parts)
+            or sum(len(item.encode()) for item in parts) > MAX_OUTPUT or len(draft.encode()) > 64 * 1024):
         return "unavailable"
     payload = dict(jsonrpc="2.0", id=1, method="tools/call", params=dict(
         name="verify_claims", arguments=dict(draft=draft, prune_only=True,
-            spans=[{"span_num": 1, "text": output, "trust": "L1"}])))
+            spans=[{"span_num": i, "text": item, "trust": "L1"}
+                   for i, item in enumerate(parts, 1)])))
     try:
         with tempfile.TemporaryDirectory(prefix="mio-proof-") as root:
             response = subprocess.run(
