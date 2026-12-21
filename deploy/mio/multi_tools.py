@@ -103,6 +103,7 @@ def parse(query, body):
 @dataclass(frozen=True)
 class Batch:
     items: tuple[rt.Proposal, ...]
+    prefix: str = PREFIX
 
     def ballot(self, body):
         data = [dict(name=p.name, arguments=p.arguments) for p in self.items]
@@ -116,7 +117,7 @@ class Batch:
         return dict(body, messages=messages[:-1] + [dict(last, content=last["content"] + "\n" + prompt)])
 
     def calls(self):
-        return [p.call(prefix=PREFIX) for p in self.items]
+        return [p.call(prefix=self.prefix) for p in self.items]
 
 
 def follow_up(glob, output, body):
@@ -139,6 +140,13 @@ def follow_up(glob, output, body):
 
 
 def collect(rows, items, seen, loads):
+    outputs = match_results(rows, items, seen, loads, prefix=PREFIX)
+    if outputs and not any(_BAD_RESULT.search(value) for value in outputs):
+        return outputs
+    return None
+
+
+def match_results(rows, items, seen, loads, *, prefix):
     """Match each result by ID, restoring request order even for out-of-order tools."""
     if len(rows) != len(items) + 1 or rows[0]["role"] != "assistant":
         return None
@@ -150,8 +158,8 @@ def collect(rows, items, seen, loads):
     for call, item in zip(calls, items):
         key, f = call["id"], call["function"]
         value = results.get(key, "")
-        if (not key.startswith(PREFIX) or key in seen or item.name != f["name"]
-                or item.arguments != loads(f["arguments"]) or not value.strip() or _BAD_RESULT.search(value)):
+        if (not key.startswith(prefix) or key in seen or item.name != f["name"]
+                or item.arguments != loads(f["arguments"]) or not value.strip()):
             return None
         seen.add(key)
         outputs.append(value)

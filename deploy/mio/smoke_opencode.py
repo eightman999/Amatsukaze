@@ -10,7 +10,7 @@ import tempfile
 import time
 
 
-def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False, implementation=False):
+def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False, implementation=False, initial_reads=0):
     # Leave permission decisions to the client's normal policy.
     started = time.monotonic()
     flags = ["--thinking"] if quick_calls or text_only or implementation else []
@@ -35,6 +35,8 @@ def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False, impl
     elif implementation:
         if "実装用にスキル一覧を短縮" not in trace or "回答審査" not in trace:
             raise RuntimeError("Expected compact implementation input and answer review")
+        if initial_reads and trace.count(f"実装対象 {initial_reads}件の読み取り要求を高速生成") != 1:
+            raise RuntimeError("Expected one approved initial batch")
     elif quick_calls:
         if (len(calls) != quick_calls or trace.count("高速生成") != (batches or quick_calls)
                 or "Babelea · 照合完了" not in trace or "回答審査" not in trace):
@@ -218,14 +220,60 @@ class Words(unittest.TestCase):
             or not any(c["tool"] == "read" and "raise NotImplementedError" in c["state"]["output"]
                        for c in calls[:writes[0]])):
         raise RuntimeError("Expected a source read and implementation with the original tests intact")
-    checks = [c["state"] for c in calls[writes[-1]+1:] if c["tool"] == "shell"
+    verify_tests(calls[writes[-1]+1:], marker, answer)
+    print(f"PASS implementation and verified tests ({seconds:.2f}s)", flush=True)
+
+
+def verify_tests(after_edits, marker, answer):
+    checks = [c["state"] for c in after_edits if c["tool"] == "shell"
               and c["state"]["input"].get("command") == "python3 -m unittest -q"]
-    if (not checks or checks[-1]["metadata"]["metadata"]["exit"] != 0
-            or marker not in checks[-1]["output"] or "OK" not in checks[-1]["output"]
+    status = checks[-1]["metadata"]["metadata"]["exit"] if checks else None
+    if (type(status) is not int or status != 0 or marker not in checks[-1]["output"]
+            or not re.search(r"^OK\s*$", checks[-1]["output"], re.M)
             or not re.search(r"成功|通[っり過]|パス|合格|OK|passed|正常", answer, re.I)
             or re.search(r"失敗|不合格|未確認|failed", answer, re.I)):
         raise RuntimeError("Expected a successful test after the final change and a matching report")
-    print(f"PASS implementation and verified tests ({seconds:.2f}s)", flush=True)
+
+
+def test_multi_file(directory):
+    """Test a cross-module contract without supplying either implementation."""
+    sources = {"labels.py": "def normalize(text):\n    # Return a full label, never truncated.\n    raise NotImplementedError\n",
+               "catalog.py": "from labels import normalize\n\ndef collect(items):\n    raise NotImplementedError\n"}
+    marker = "LABELS" + secrets.token_hex(5).upper()
+    word = "x" + secrets.token_hex(4)
+    test = directory / "test_catalog.py"
+    case = f'''import unittest
+from unittest.mock import patch
+import labels
+import catalog
+
+class TestLabels(unittest.TestCase):
+    def test_normalize(self):
+        self.assertEqual(labels.normalize(" A B  "), "a b")
+    def test_collect(self):
+        print("{marker}")
+        self.assertEqual(catalog.collect([" {word.upper()} ", "a", "", "{word}", "A", "  ", "B"]), ["{word}", "a", "b"])
+        self.assertEqual(catalog.collect([]), [])
+        with patch("catalog.normalize", return_value="same"):
+            self.assertEqual(catalog.collect(["x", "y"]), ["same"])
+'''
+    for name, source in sources.items():
+        (directory / name).write_text(source, encoding="utf-8")
+    test.write_text(case, encoding="utf-8")
+    calls, answer, seconds = run(directory,
+        "labels.py と catalog.py にまたがるラベル整理機能を実装して。normalize は前後の空白を除いて小文字にそろえ、"
+        "collect は normalize を使って空の値と重複を除き、初出順のリストを返して。"
+        "既存のテストは変更せず、python3 -m unittest -q で確認して結果を簡潔に教えて。",
+        implementation=True, initial_reads=len(sources))
+    if ({c["state"]["input"]["path"] for c in calls[:2] if c["tool"] == "read"} != set(sources)
+            or test.read_text(encoding="utf-8") != case):
+        raise RuntimeError("Missing initial reads or changed tests")
+    writes = [(i, c["state"]["input"]["path"]) for i, c in enumerate(calls) if c["tool"] in ("edit", "write")]
+    if ({(directory / name).resolve() for _, name in writes} != {directory.resolve() / name for name in sources}
+            or any((directory / name).read_text(encoding="utf-8") == src for name, src in sources.items())):
+        raise RuntimeError("Expected changes in both implementation files")
+    verify_tests(calls[writes[-1][0]+1:], marker, answer)
+    print(f"PASS multi-file implementation and verified tests ({seconds:.2f}s)", flush=True)
 
 
 def test_mekiki():
@@ -252,6 +300,7 @@ if __name__ == "__main__":
     parser.add_argument("--multi-tools", action="store_true", help="Check multiple reads and a glob follow-up")
     parser.add_argument("--edit-tools", action="store_true", help="Edit and test temporary Python files")
     parser.add_argument("--implementation", action="store_true", help="Implement and test a Python function from a spec")
+    parser.add_argument("--multi-file", action="store_true", help="Implement and test two interacting Python modules")
     parser.add_argument("--mekiki", action="store_true", help="Request live verification of public crates:serde")
     options = parser.parse_args()
     if options.first_response:
@@ -268,6 +317,9 @@ if __name__ == "__main__":
     if options.implementation:
         with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-impl-") as folder:
             test_implementation(Path(folder))
+    if options.multi_file:
+        with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-work-") as folder:
+            test_multi_file(Path(folder))
     if options.mekiki:
         test_mekiki()
     if not any(vars(options).values()):

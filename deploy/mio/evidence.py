@@ -12,7 +12,7 @@ MAX_OUTPUT = 256 * 1024
 def check_binary(path):
     if (not path.is_absolute() or path.is_symlink() or not path.is_file()
             or not os.access(path, os.X_OK) or path.stat().st_mode & 0o022):
-        raise ValueError("invalid evidence verifier")
+        raise ValueError("invalid local executable")
     return path
 
 
