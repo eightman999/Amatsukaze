@@ -9,6 +9,9 @@ import evidence
 from deliberation import assignment, personal_question, tool_task
 
 
+INCOMPLETE = "読み取り結果をすべて確認できませんでした。追加のツール実行は保留しました。"
+
+
 def excerpt(text, limit):
     if len(text) <= limit:
         return text
@@ -54,6 +57,9 @@ class Turn:
     engine: Path | None = None
     proof: str | None = None
     mekiki: str | None = None
+    outputs: tuple[str, ...] = ()
+    incomplete: bool = False
+    expected_ids: tuple[str, ...] = ()
 
     def select(self, row):
         self.record = row
@@ -85,6 +91,8 @@ def ballot(turn, draft, other, report, first):
     # The vote cannot authorize tool use or mutate the individual. Free-form
     # user, result and draft text stay inside quoted fields of a local prompt.
     evidence = turn.record["text"] if turn.record else excerpt(turn.tool or "", 360)
+    if turn.outputs:
+        evidence = [excerpt(value, 240) for value in turn.outputs]
     data = {"依頼": excerpt(turn.question, 480), "根拠種別":turn.source(), "資料":evidence,
             "回答":draft, "別案":other, "Kamimusuhi":report,
             "MiniDoraの類似度首位（0は回答、1は別案）":first}
@@ -101,10 +109,16 @@ def decide(team, turn, draft):
     """Return keep, reference, retry or abstain. A similarity score alone proves nothing."""
     report = dict(assess(team.root, turn, draft))
     if turn.engine and turn.tool is not None:
-        turn.proof = evidence.verify(turn.engine, draft, turn.tool)
+        turn.proof = evidence.verify(turn.engine, draft, turn.outputs or turn.tool)
         report["babelea"] = turn.proof
         if turn.proof == "conflict":
             report["reason"] = "GROUNDING"
+    if turn.expected_ids:
+        words = re.findall(r"[A-Za-z0-9_-]+", draft)
+        found = tuple(s for s in words if s in turn.expected_ids)
+        if found != turn.expected_ids:
+            report["reason"] = "GROUNDING"
+            report["ordered_ids"] = False
     other = (value_of(turn.record) if turn.record else
              "確認できる記録がありません。" if turn.mode == "missing" else
              "根拠が足りないため、もう一度確認する必要があります。")
@@ -123,6 +137,8 @@ def decide(team, turn, draft):
     vote = team.vote(ballot(turn, draft, other, report, first))
     if type(vote) is not int or vote not in (0, 1):
         raise ValueError("invalid answer vote")
+    if turn.incomplete:
+        return "abstain", INCOMPLETE
     if turn.mekiki is not None:
         if (not turn.mekiki or turn.proof != "checked" or turn.mekiki != draft
                 or report["reason"] != "NONE" or (vote and first == 1)):

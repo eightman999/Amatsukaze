@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer
 import read_tools
+import multi_tools
 import evidence
 from context import Swarm, select
 from deliberation import Deliberation, interactive, personal_question
@@ -143,6 +144,9 @@ def prepare(request, rank):
                 chat_template_kwargs={"reasoning_strength": "low"})
     if tools and choice != "none":
         body.update(tools=tools, tool_choice=choice)
+        if "parallel_tool_calls" in request:
+            require(type(request["parallel_tool_calls"]) is bool)
+            body["parallel_tool_calls"] = request["parallel_tool_calls"]
     return body, False
 
 
@@ -216,7 +220,7 @@ def select_tool(upstream, body, offer, wait, progress):
             return None
         result = native_result(raw, progress)
         choice = result["choices"][0]
-        choice.update(message={"role": "assistant", "content": "", "tool_calls": [offer.call()]},
+        choice.update(message={"role": "assistant", "content": "", "tool_calls": offer.calls()},
                       finish_reason="tool_calls")
         return result
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, http.client.HTTPException):
@@ -227,6 +231,29 @@ def select_tool(upstream, body, offer, wait, progress):
 
 def quick_request(req, body, turn, server, wait, progress):
     """Return (proposed reply, ready for text). Never execute a client tool here."""
+    if server.multi_tools:
+        step = multi_tools.advance(req, body, turn, loads)
+        if isinstance(step, multi_tools.Batch):
+            progress(f"Muse が読み取り候補 {len(step.items)}件を確認中")
+            result = select_tool(server.upstream, body, step, wait, progress)
+            if result:
+                progress(f"読み取り要求 {len(step.items)}件を高速生成")
+                return result, False
+            if turn.tool is None:
+                progress("通常のツール選択に切り替え")
+                return None, False
+            step = ()
+        if step is not None:
+            if not step or sum(len(part.encode()) for part in step) > evidence.MAX_OUTPUT:
+                # Never ask for a second execution of a denied or partial batch.
+                turn.incomplete = True
+                msg = {"role": "assistant", "content": answer.INCOMPLETE}
+                return {"choices": [{"message": msg, "finish_reason": "stop"}]}, False
+            turn.outputs = step
+            turn.expected_ids = multi_tools.ordered_ids(body, step)
+            turn.engine = server.engine
+            progress(f"読み取り結果 {len(step)}件の対応を確認")
+            return None, True
     public = server.mekiki and read_tools.public_request(turn.question)
     target = None
     if public:
@@ -291,7 +318,7 @@ def reviewed_answer(team, turn, body, result, repeat, notify):
         correction = dict(body, messages=body["messages"] + [
             {"role":"user", "content":"回答を再確認してください。" + reason + "追加のツールは使えません。"}],
                           stream=False)
-        for key in ("tool_choice", "tools", "return_progress", "stream_options", "sse_ping_interval"):
+        for key in ("tool_choice", "tools", "parallel_tool_calls", "return_progress", "stream_options", "sse_ping_interval"):
             correction.pop(key, None)
         retry = repeat(correction)
         choice.update(retry["choices"][0])
@@ -314,6 +341,7 @@ def complete(body, result):
         tools = {t["function"]["name"] for t in body.get("tools", [])}
         if isinstance(requested, dict):
             tools = {requested["function"]["name"]}
+        require(body.get("parallel_tool_calls", True) or len(source["tool_calls"]) == 1)
         ids, calls = set(), []
         for call in source["tool_calls"]:
             key, name = call_fields(call)
@@ -441,6 +469,16 @@ class Handler(BaseHTTPRequestHandler):
             retry = Local("localhost", timeout=120)
             retry.path = self.server.upstream
             try:
+                if turn.outputs:
+                    # Only the template sees the definitions. The completion
+                    # endpoint can return text only, never another invocation.
+                    text_params = render_text(retry.path, multi_tools.answer_input(body, repair=True))
+                    retry.request("POST", "/completion", dump(text_params), {"Content-Type": "application/json"})
+                    response = wait(retry)
+                    require(response.status == 200)
+                    native = loads(response.read(6 * MAX_BODY))
+                    require(native.get("truncated") is False)
+                    return complete(params, native_result(native, progress))
                 retry.request("POST", CHAT, dump(params), {"Content-Type": "application/json"})
                 response = retry.getresponse()
                 require(response.status == 200)
@@ -501,8 +539,11 @@ class Handler(BaseHTTPRequestHandler):
                     raw, finished = quick_request(req, body, turn, self.server, wait, progress)
                 if raw is None and (finished or answer.direct_text(turn.question, mode, body["messages"])):
                     try:
-                        fast = render_text(self.server.upstream, body)
+                        template = multi_tools.answer_input(body) if turn.outputs else body
+                        fast = render_text(self.server.upstream, template)
                     except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError):
+                        if turn.outputs:
+                            raise
                         progress("通常の生成経路に切り替え")
             selected = raw is not None
             if not selected:
@@ -512,7 +553,10 @@ class Handler(BaseHTTPRequestHandler):
                 if reply.status != 200:
                     raise ValueError("upstream")
                 if fast:
-                    raw = native_result(loads(reply.read(6 * MAX_BODY)), progress)
+                    native = loads(reply.read(6 * MAX_BODY))
+                    if turn.outputs:
+                        require(native.get("truncated") is False)
+                    raw = native_result(native, progress)
                 elif show:
                     raw = read_completion(reply, loads, notify, start, client.timeout)
                 else:
@@ -552,6 +596,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     progress = False
     review = None
     answers = False
+    multi_tools = False
     quick_tools = False
     mekiki = False
     engine = None
@@ -583,9 +628,10 @@ def main():
         server.answers = os.environ.get("MIO_ANSWER_REVIEW") == "1"
         require(not server.answers or server.review is not None)
         server.quick_tools = os.environ.get("MIO_QUICK_TOOLS") == "1"
+        server.multi_tools = os.environ.get("MIO_MULTI_TOOLS") == "1"
         server.mekiki = os.environ.get("MIO_MEKIKI") == "1"
         require(not server.quick_tools or server.answers)
-        require(not server.mekiki or (server.quick_tools and os.environ.get("MIO_EVIDENCE_ENGINE")))
+        require(not (server.mekiki or server.multi_tools) or (server.quick_tools and os.environ.get("MIO_EVIDENCE_ENGINE")))
         if engine := os.environ.get("MIO_EVIDENCE_ENGINE"):
             server.engine = evidence.check_binary(Path(engine))
         print("MiniDora Swarm ready on CPU", flush=True)
