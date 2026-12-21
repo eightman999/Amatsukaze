@@ -25,6 +25,10 @@ def is_turn(req, headers):
                 and req.get("user") is None and req.get("tool_choice", "auto") == "auto")
 
 
+GREETING = re.compile(r"(?:こんにちは|おはよう(?:ございます)?|こんばんは|ありがとう(?:ございます)?|Hello|Hi)"
+                      r"[。、！! ]*(?:一言だけ返して。?)?", re.I)
+
+
 def direct_text(query, mode, messages):
     """Only skip the recipient decision for clearly text-only turns."""
     if mode in ("write", "decline", "recall", "missing"):
@@ -40,7 +44,7 @@ def direct_text(query, mode, messages):
                     and not re.match(r"\s*(?:error\b|failed\b|エラー|失敗)", messages[-1]["content"], re.I))
     return (len(query) <= 90 and not tool_task(query) and "\n" not in query
             and not re.search(r"最新|今日|現在|今の|天気|調べ|確認|開い|検索|実行|使って|この|上記|前の|[./]|https?|ツール|読んで|修正|取得|時刻|バージョン", query)
-            and bool(re.fullmatch(r"(?:こんにちは|おはよう(?:ございます)?|こんばんは|ありがとう(?:ございます)?|Hello|Hi)[。、！! ]*(?:一言だけ返して。?)?", query, re.I)
+            and bool(GREETING.fullmatch(query)
                      or re.search(r"(?:だけで答えて|一言で答えて|一語で答えて|英語に訳して|日本語に訳して)[。！! ]*$", query)))
 
 

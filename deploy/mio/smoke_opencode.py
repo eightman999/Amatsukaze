@@ -3,16 +3,17 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import tempfile
 import time
 
 
-def run(directory, prompt, *, quick_calls=0, batches=None):
+def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False):
     # Leave permission decisions to the client's normal policy.
     started = time.monotonic()
-    flags = ["--thinking"] if quick_calls else []
+    flags = ["--thinking"] if quick_calls or text_only else []
     process = subprocess.run(
         ["opencode", "run", "--archived", *flags, "--format", "json", "-m", "amatsukaze/mio",
          "--title", "Mio local tool check", prompt],
@@ -23,14 +24,37 @@ def run(directory, prompt, *, quick_calls=0, batches=None):
         raise RuntimeError("OpenCode failed. Check the tunnel, model and tool permissions.")
     calls = [e["part"] for e in events if e["type"] == "tool_use"]
     answers = [e["part"]["text"].strip() for e in events if e["type"] == "text"]
-    if not calls or not answers or any(c["state"]["status"] != "completed" for c in calls):
-        raise RuntimeError("Expected completed tools and a final answer")
-    if quick_calls:
-        trace = " ".join(e["part"]["text"] for e in events if e["type"] == "reasoning")
+    if not answers or not answers[-1] or any(c["state"]["status"] != "completed" for c in calls):
+        raise RuntimeError("Missing answer or incomplete tool call")
+    trace = " ".join(e["part"]["text"] for e in events if e["type"] == "reasoning")
+    if text_only:
+        if calls or "回答審査" not in trace:
+            raise RuntimeError("Expected a reviewed text response without tools")
+        reused = re.search(r"共通入力 ([0-9,]+) トークン再利用", trace)
+        print("Prefix tokens reused:", reused[1] if reused else "not reported", flush=True)
+    elif not calls:
+        raise RuntimeError("Expected a tool call")
+    elif quick_calls:
         if (len(calls) != quick_calls or trace.count("高速生成") != (batches or quick_calls)
                 or "Babelea · 照合完了" not in trace or "回答審査" not in trace):
             raise RuntimeError("Expected accelerated calls, Babelea and answer review")
     return calls, answers[-1], time.monotonic() - started
+
+
+def test_first_response():
+    # Each request has a new workspace and session. No fixed timing threshold.
+    for greeting in (True, False):
+        for index in (1, 2):
+            with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-first-") as folder:
+                prompt = ("こんにちは。一言だけ返して。" if greeting else
+                          "作業ディレクトリの末尾のフォルダ名だけで答えて。")
+                _, answer, seconds = run(Path(folder), prompt, text_only=True)
+                if greeting:
+                    if "こんにちは" not in answer:
+                        raise RuntimeError("Missing greeting")
+                elif answer != Path(folder).name:
+                    raise RuntimeError("Answer did not match this workspace")
+                print(f"PASS {'greeting' if greeting else 'workspace'} {index} ({seconds:.2f}s)", flush=True)
 
 
 def test_read(directory):
@@ -178,11 +202,14 @@ def test_mekiki():
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser()
+    parser.add_argument("--first-response", action="store_true", help="Time reviewed first replies across workspaces")
     parser.add_argument("--quick-tools", action="store_true", help="Check read, grep and glob with evidence")
     parser.add_argument("--multi-tools", action="store_true", help="Check multiple reads and a glob follow-up")
     parser.add_argument("--edit-tools", action="store_true", help="Edit and test temporary Python files")
     parser.add_argument("--mekiki", action="store_true", help="Request live verification of public crates:serde")
     options = parser.parse_args()
+    if options.first_response:
+        test_first_response()
     if options.quick_tools:
         with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-bench-") as folder:
             test_quick(Path(folder))
@@ -194,7 +221,7 @@ if __name__ == "__main__":
             test_edit(Path(folder))
     if options.mekiki:
         test_mekiki()
-    if not (options.quick_tools or options.multi_tools or options.edit_tools or options.mekiki):
+    if not any(vars(options).values()):
         with tempfile.TemporaryDirectory() as folder:
             test_read(Path(folder))
             test_swarm(Path(folder))
