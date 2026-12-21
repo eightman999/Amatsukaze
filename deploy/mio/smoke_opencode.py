@@ -30,14 +30,18 @@ def run(directory, prompt, *, quick_calls=0, batches=None, text_only=False):
     if text_only:
         if calls or "回答審査" not in trace:
             raise RuntimeError("Expected a reviewed text response without tools")
-        reused = re.search(r"共通入力 ([0-9,]+) トークン再利用", trace)
-        print("Prefix tokens reused:", reused[1] if reused else "not reported", flush=True)
     elif not calls:
         raise RuntimeError("Expected a tool call")
     elif quick_calls:
         if (len(calls) != quick_calls or trace.count("高速生成") != (batches or quick_calls)
                 or "Babelea · 照合完了" not in trace or "回答審査" not in trace):
             raise RuntimeError("Expected accelerated calls, Babelea and answer review")
+    if text_only or quick_calls:
+        # Later calls reuse the plan even on a cold start. A missing metric
+        # on the first request must not be mistaken for a miss or a later hit.
+        first = trace.partition("高速生成")[0].partition("回答審査")[0]
+        reused = re.search(r"共通入力 ([0-9,]+) トークン再利用", first)
+        print("First request prefix tokens reused:", reused[1] if reused else "not reported", flush=True)
     return calls, answers[-1], time.monotonic() - started
 
 

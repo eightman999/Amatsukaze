@@ -166,6 +166,19 @@ _SKILL_INTRO = ("Skills provide specialized instructions and workflows for speci
                 "Use the skill tool to load a skill when a task matches its description.\n")
 
 
+def without_skill_catalog(prefix):
+    """Recognize only OpenCode's discovery list before any project instructions."""
+    if prefix.count("<available_skills>") != 1 or prefix.count("</available_skills>") != 1:
+        return None
+    catalog = _CATALOG.search(prefix)
+    if not catalog:
+        return None
+    before = prefix[:catalog.start()]
+    if _SKILL_INTRO not in before or "Instructions from:" in before:
+        return None
+    return before + prefix[catalog.end():]
+
+
 def stable_prefix(body, turn):
     """Keep dynamic data after Muse's tool declarations, without retaining requests."""
     rows = body["messages"]
@@ -188,12 +201,10 @@ def stable_prefix(body, turn):
     # needs neither tool schemas nor skill discovery metadata. Preserve all
     # instructions, loaded skills, workspace information and review steps.
     if (initial and answer.GREETING.fullmatch(rows[1]["content"])
-            and answer.direct_text(rows[1]["content"], turn.mode, rows)
-            and prefix.count("<available_skills>") == prefix.count("</available_skills>") == 1):
-        catalog = _CATALOG.search(prefix)
-        if (catalog and _SKILL_INTRO in prefix[:catalog.start()]
-                and "Instructions from:" not in prefix[:catalog.start()]):
-            prefix = prefix[:catalog.start()] + prefix[catalog.end():]
+            and answer.direct_text(rows[1]["content"], turn.mode, rows)):
+        short = without_skill_catalog(prefix)
+        if short is not None:
+            prefix = short
             body = {k: v for k, v in body.items() if k not in ("tools", "tool_choice", "parallel_tool_calls")}
     return dict(body, messages=[dict(role="system", content=prefix),
                                 dict(role="system", content=text[start:]), *rows[1:]])
@@ -243,9 +254,10 @@ def native_result(raw, notify):
     value = text(raw["content"])
     require(not any(marker in value for marker in ("<|", "<atem:", "to=self", "<think")))
     prompt, output = raw["tokens_evaluated"], raw["tokens_predicted"]
-    cached = raw.get("timings", {}).get("cache_n", 0)
+    timings = raw.get("timings", {})
+    cached = timings.get("cache_n", 0)
     require(all(type(n) is int and n >= 0 for n in (prompt, output, cached)))
-    if cached:
+    if "cache_n" in timings:
         notify(f"共通入力 {cached:,} トークン再利用")
     finish = "length" if raw["stop_type"] == "limit" else "stop"
     return dict(choices=[dict(message={"content": value}, finish_reason=finish)],
@@ -278,14 +290,28 @@ def select_tool(upstream, body, offer, wait, progress):
         selector.close()
 
 
-def quick_request(req, body, turn, server, wait, progress):
+def edit_vote_input(body, step):
+    """Narrow only the private yes/no vote for a first-turn literal edit."""
+    rows = body["messages"]
+    if ("edit" not in step.plan_tools or len(rows) < 3 or rows[2]["role"] != "user"
+            or any(row["role"] == "user" for row in rows[3:])):
+        return body
+    short = without_skill_catalog(rows[0]["content"])
+    if short is None:
+        return body
+    tools = [tool for tool in body["tools"] if tool["function"]["name"] in step.plan_tools]
+    return dict(body, tools=tools, messages=[dict(rows[0], content=short), *rows[1:]])
+
+
+def quick_request(req, body, turn, server, wait, progress, *, compact_edits=False):
     """Return (proposed reply, ready for text). Never execute a client tool here."""
     if server.edit_tools:
         action = edit_tools.advance(req, body, turn, loads)
         if isinstance(action, edit_tools.Step):
             name = action.items[0].name
             progress(f"Muse が {name} の要求を確認中")
-            result = select_tool(server.upstream, body, action, wait, progress)
+            vote = edit_vote_input(body, action) if compact_edits else body
+            result = select_tool(server.upstream, vote, action, wait, progress)
             if result:
                 progress(f"{name} の要求を高速生成")
                 return result, False
@@ -617,7 +643,8 @@ class Handler(BaseHTTPRequestHandler):
             finished = False
             if turn:
                 if self.server.quick_tools:
-                    raw, finished = quick_request(req, body, turn, self.server, wait, progress)
+                    raw, finished = quick_request(req, body, turn, self.server, wait, progress,
+                                                  compact_edits=split_prefix and self.server.compact_edits)
                 if raw is None and (finished or answer.direct_text(turn.question, mode, body["messages"])):
                     try:
                         template = multi_tools.answer_input(body) if turn.outputs else body
@@ -678,6 +705,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     review = None
     answers = False
     edit_tools = False
+    compact_edits = False
     multi_tools = False
     stable_prefix = False
     quick_tools = False
@@ -713,6 +741,7 @@ def main():
         server.stable_prefix = os.environ.get("MIO_STABLE_PREFIX", "1") == "1"
         server.quick_tools = os.environ.get("MIO_QUICK_TOOLS") == "1"
         server.edit_tools = os.environ.get("MIO_EDIT_TOOLS") == "1"
+        server.compact_edits = os.environ.get("MIO_COMPACT_EDITS", "1") == "1"
         server.multi_tools = os.environ.get("MIO_MULTI_TOOLS") == "1"
         server.mekiki = os.environ.get("MIO_MEKIKI") == "1"
         require(not server.quick_tools or server.answers)

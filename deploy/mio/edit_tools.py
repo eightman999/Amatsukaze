@@ -36,6 +36,7 @@ for python in ("python", "python3"):
 @dataclass(frozen=True)
 class Step:
     items: tuple[rt.Proposal, ...]
+    plan_tools: frozenset[str] = frozenset()
 
     def ballot(self, body):
         if len(self.items) > 1:
@@ -188,7 +189,10 @@ def advance(req, body, turn, loads):
     total = 0
     for index, step in enumerate(steps):
         if not tail:
-            return step
+            # The selector needs the same schemas across the entire validated
+            # plan, including earlier calls and checks still to come.
+            names = frozenset(item.name for part in steps for item in part.items)
+            return Step(step.items, names)
         calls = tail[0].get("tool_calls", [])
         n = len(step.items)
         if tail[0]["role"] != "assistant" or len(calls) != n or len(tail) < n+1:

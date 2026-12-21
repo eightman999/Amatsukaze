@@ -131,6 +131,13 @@ class Decisions(unittest.TestCase):
         self.assertFalse(answer.direct_text(query, "off", [
             USER, ASSISTANT, dict(RESULT, content="Error: missing")]))
 
+    def test_cold_input_is_distinct_from_missing_cache_metrics(self):
+        raw = dict(stop=True, stop_type="eos", content="回答", tokens_evaluated=8, tokens_predicted=2)
+        gateway.native_result(raw, self.progress.append)
+        self.assertEqual(self.progress, [])
+        gateway.native_result(dict(raw, timings={"cache_n": 0}), self.progress.append)
+        self.assertEqual(self.progress, ["共通入力 0 トークン再利用"])
+
     def test_native_protocol_and_private_fields(self):
         raw = dict(stop=True, stop_type="eos", content="回答", tokens_evaluated=8,
                    tokens_predicted=2, timings={"cache_n":4}, prompt="private")

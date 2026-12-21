@@ -30,8 +30,8 @@ class Proposal:
     arguments: dict
 
     def ballot(self, body):
-        # Only the private selection request sees the proposal. Keep all
-        # original instructions and tool schemas, including the long prefix.
+        # Only the private selection request sees the proposal. Reuse the
+        # same instructions and schemas for each step in an edit plan.
         messages = body["messages"]
         msg = messages[-1]
         description = json.dumps({"name": self.name, "arguments": self.arguments},

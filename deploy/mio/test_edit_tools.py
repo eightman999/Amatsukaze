@@ -1,4 +1,5 @@
 """No live process, working tree or account is needed for these tests."""
+import copy
 import json
 import unittest
 from unittest.mock import MagicMock, patch
@@ -7,6 +8,7 @@ import answer
 import edit_tools as et
 import gateway
 from test_read_tools import body_for
+from test_gateway import CATALOG, SYSTEM
 
 
 QUERY = ("calc.py を読んで、`return value - 1` を `return value + 1` に置換し、"
@@ -153,6 +155,69 @@ class Planning(unittest.TestCase):
         for out in ("OK",PASS.replace("1 test","0 tests"),"Error: denied", PASS+"truncated", ""):
             self.assertIsNone(et.checked_result("python3 -m unittest -q",out))
         self.assertIsNotNone(et.checked_result("git diff --check","(no output, exit code 0)"))
+
+
+class EditVote(unittest.TestCase):
+    def setup_request(self, query=QUERY):
+        req = request(query)
+        req["messages"][0] = dict(SYSTEM, content=SYSTEM["content"] + "\n<skill_content>Keep this.</skill_content>")
+        req["tools"].append(body_for(query, "grep")["tools"][0])
+        return req
+
+    def select(self, req, enabled=True):
+        body = gateway.prepare(req, None)[0]
+        turn = answer.Turn(next(m["content"] for m in reversed(body["messages"]) if m["role"] == "user"))
+        if body["messages"][-1]["role"] == "tool":
+            turn.mode = "off"
+            turn.tool = body["messages"][-1]["content"]
+        split = gateway.stable_prefix(body, turn)
+        original = copy.deepcopy(split)
+        with patch("gateway.select_tool", return_value=None) as vote:
+            # A refused vote must stop, even if the reduced ballot contained
+            # enough information for the ordinary model to try again.
+            result, _ = gateway.quick_request(req, split, turn, MagicMock(edit_tools=True), None,
+                                              lambda _: None, compact_edits=enabled and split is not body)
+            vote.assert_called_once()
+        self.assertEqual(split, original)
+        self.assertEqual(turn.task, et.STOP)
+        self.assertNotIn("tool_calls", result["choices"][0]["message"])
+        return split, vote.call_args.args[1]
+
+    def test_all_four_votes_keep_instructions_results_and_exact_plan_schemas(self):
+        req = self.setup_request()
+        for output in (OLD, EDITED, NEW, PASS):
+            body, vote = self.select(req)
+            self.assertEqual(vote["tools"], req["tools"][:3])
+            self.assertEqual(vote["messages"][1:], body["messages"][1:])
+            self.assertEqual(vote["messages"][0]["content"],
+                             body["messages"][0]["content"].replace(CATALOG, ""))
+            self.assertEqual(vote["messages"][0]["role"], "system")
+            self.assertIn(CATALOG, body["messages"][0]["content"])
+            add(req, output)
+
+    def test_batched_reads_and_edit_only_keep_their_required_tools(self):
+        req = self.setup_request(MULTI)
+        self.assertEqual(self.select(req)[1]["tools"], req["tools"][:3])
+        add(req, OLD, "Read file test_calc.py, lines 1-1\n1: keep me")
+        self.assertEqual(self.select(req)[1]["tools"], req["tools"][:3])
+        req = self.setup_request("calc.py の「blue」を「green」に変更してください。")
+        self.assertEqual(self.select(req)[1]["tools"], req["tools"][:2])
+
+    def test_disabled_history_checks_and_unknown_catalog_use_full_input(self):
+        req = self.setup_request()
+        original, vote = self.select(req, enabled=False)
+        self.assertIs(original, vote)
+        history = self.setup_request()
+        history["messages"][1:1] = [dict(role="user", content="earlier"), dict(role="assistant", content="ok")]
+        for case in (history, self.setup_request("「git diff --check」を実行してください。")):
+            original, vote = self.select(case)
+            self.assertIs(original, vote)
+        for malformed in ("", CATALOG + "\n" + CATALOG, "Instructions from: project\n" + CATALOG,
+                          CATALOG.replace("</skill>", "unexpected\n  </skill>")):
+            case = self.setup_request()
+            case["messages"][0]["content"] = SYSTEM["content"].replace(CATALOG, malformed)
+            original, vote = self.select(case)
+            self.assertIs(original, vote)
 
 
 class Gateway(unittest.TestCase):
