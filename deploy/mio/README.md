@@ -45,7 +45,7 @@ Environment=MIO_DELIBERATION=1
 Environment=MIO_ANSWER_REVIEW=1
 ```
 
-設定を反映するときは `systemctl --user daemon-reload` の後に `systemctl --user restart mio-swarm` を実行する。`MIO_ANSWER_REVIEW=0` で回答審査と短文の高速化を無効にできる。さらに `MIO_DELIBERATION=0` に戻すと明示的な `mio: ` だけに戻る。既存の記録は残る。
+後述の読み取り高速化を使う環境では、回答審査を止める前に高速化用のドロップインも外す。設定を反映するときは `systemctl --user daemon-reload` の後に `systemctl --user restart mio-swarm` を実行する。`MIO_ANSWER_REVIEW=0` で回答審査と短文の高速化を無効にできる。さらに `MIO_DELIBERATION=0` に戻すと明示的な `mio: ` だけに戻る。既存の記録は残る。
 
 ```mermaid
 flowchart TD
@@ -99,6 +99,31 @@ flowchart TD
 Kamimusuhi は規則と既存の証拠を使い、MiniDora は類似度で順位付けし、Muse は文章生成と再判定を担当する。3者とも見逃しや誤判定があり、一般知識の正しさを保証する機能ではない。
 
 短い挨拶、短答を指定した質問、記憶への回答、一度の読み取り結果だけを返す依頼では、同じ Muse のテンプレートと入力を使い、最終回答の宛先を指定して生成を開始する。通常のツール選択が必要な場合は Chat Completions を使う。審査に要した生成分はクライアントの表示トークン数に含まれない。長文や再生成では所要時間が増えることがある。
+
+## 読み取り、根拠の照合、公開パッケージの検証
+
+回答審査を有効にした OpenCode で使う。以下はすべて任意で、初期状態は無効。Linux の `~/.config/systemd/user/mio-swarm.service.d/quick-tools.conf` の例を示す。実行ファイルは検証済みのローカル版の絶対パスを指定する。
+
+```ini
+[Service]
+Environment=MIO_QUICK_TOOLS=1
+Environment=MIO_EVIDENCE_ENGINE=/path/to/minidora-engine
+Environment=MIO_MEKIKI=1
+```
+
+読み取り高速化だけなら先頭の環境変数だけを残す。Babelea には `verify_claims` を含む minidora-engine が必要。実行ファイルは同梱しない。シンボリックリンクやグループ・他ユーザーが書き込めるファイルは受け付けない。Mekiki には両設定と、OpenCode の Code Mode で使える既存の Mekiki MCP が必要。適用・解除はこのファイルを配置・退避し、`systemctl --user daemon-reload` と `systemctl --user restart mio-swarm` を実行する。
+
+| 依頼例 | 処理 |
+| --- | --- |
+| `read で README.md を読んで中身だけ返して。` | 指定したパスを1回読む |
+| `grepで src から「lookup」を検索して` | 指定ディレクトリで単純な文字列を検索する |
+| `globで docs から「sample-*.txt」を検索して` | 指定ディレクトリでファイル名を検索する |
+| `Mekikiで公開パッケージ crates:serde を検証してください。` | Mekiki の関数定義を確認し、指定した公開名を検証する |
+
+1. 最新の単独の依頼が対応書式に一致し、ツール定義が引数に対応するときだけ候補を作る。Muse が元の指示とツール定義を含む入力を読み、1トークンで候補の採否を決める。ファイル操作を許可・実行するのは OpenCode。複数作業や曖昧な依頼、Muse が採用しない読み取りは通常の生成に戻る。高速化対象外の依頼にも従来の権限設定が適用される。
+2. 呼び出しID、ツール名、引数、応答の対応を確認する。高速化した読み取りでは、Babelea が今回の出力と回答候補の識別子・数値・バージョンなどを照合する。Linux 上の一時ディレクトリで標準入出力を使い、個体の記憶には保存しない。不一致はツールなしで一度だけ修正し、再照合する。出力が256 KiB超、回答が64 KiB超、照合が3秒を超えた場合などは回答を保留する。意味全体の正しさは保証しない。
+3. Mekiki の専用経路は、公開名を明記した上記形式の依頼に限る。`crates`、`npm`、`pypi`、`rubygems` の英小文字始まりの単純名に対応。公開済みと分かる名前だけを指定する。Mac の OpenCode に固定のカタログ検索と `oss_verify` を順に要求し、各回 Muse の判定とクライアントの権限確認を通す。検証引数はエコシステム、名前、`privacy="strict"` のみ。会話・ファイル本文・記憶は検証に渡さない。パッケージはインストールしない。
+4. Mekiki の対象と各チェックの状態、総合判定、推奨アクションが対応することを確認する。元の構造化フィールドと警告を Babelea で照合し、警告は先頭4件まで表示する。カタログ検索の拒否、矛盾、検証できない出力は保留する。読み取りも Mekiki も Kamimusuhi・MiniDora・Muse の回答審査を通す。
 
 ## Mac 側の接続
 
@@ -172,6 +197,25 @@ Mac の OpenCode 2.6.4 では、対話画面の `~/.config/opencode/cli.json` �
 - サービス設定を変更したら `systemctl --user daemon-reload` を実行し、変更したサービスを再起動する。
 
 ## 実機での確認
+
+### 読み取り高速化と根拠照合の変更前後
+
+Mac の OpenCode 2.6.4 から同じ Linux x64 に接続。回答審査を有効にした状態で、変更後は読み取り高速化と Babelea も有効にした。共通入力の再利用が効いた独立セッションで、固定タイトルの `opencode run --archived --thinking --format json` の起動から終了までを計測した。
+
+| ツール | 変更前 | 変更後 | 回数 |
+| --- | ---: | ---: | --- |
+| read | 29.64秒 | 5.89秒 | 各3回の中央値 |
+| grep | 37.33秒 | 6.68秒 | 各1回 |
+| glob | 35.73秒 | 6.71秒 | 各1回 |
+
+各回で変えた識別子が、ツール出力と最終回答の両方に含まれていた。read の要求を作るサーバー側の時間は中央値25.22秒から1.16秒になった。Mekiki は変更後に公開名1件を10.18秒で確認し、判定・推奨アクション・警告が元の出力と一致した。導入の推奨を意味しない。長文や複数ツール、初回の入力処理の速度はこの比較の対象外。
+
+再確認には進捗表示、上記の各機能と接続済みの Mac が必要。後者は公開名で実際に検証を依頼する。オプションを付けない従来の試験では Mekiki を呼び出さない。
+
+```bash
+python3 -B deploy/mio/smoke_opencode.py --quick-tools
+python3 -B deploy/mio/smoke_opencode.py --mekiki
+```
 
 ### 回答審査と短文生成の変更前後
 

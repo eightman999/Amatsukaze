@@ -1,4 +1,5 @@
 """Explicit live smoke check with a throwaway fixture, using the configured Mac client."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -8,11 +9,12 @@ import tempfile
 import time
 
 
-def run(directory, prompt):
+def run(directory, prompt, *, quick_calls=0):
     # Leave permission decisions to the client's normal policy.
     started = time.monotonic()
+    flags = ["--thinking"] if quick_calls else []
     process = subprocess.run(
-        ["opencode", "run", "--archived", "--format", "json", "-m", "amatsukaze/mio",
+        ["opencode", "run", "--archived", *flags, "--format", "json", "-m", "amatsukaze/mio",
          "--title", "Mio local tool check", prompt],
         cwd=directory, stdin=subprocess.DEVNULL, capture_output=True, timeout=1200,
     )
@@ -23,6 +25,11 @@ def run(directory, prompt):
     answers = [e["part"]["text"].strip() for e in events if e["type"] == "text"]
     if not calls or not answers or any(c["state"]["status"] != "completed" for c in calls):
         raise RuntimeError("Expected completed tools and a final answer")
+    if quick_calls:
+        trace = " ".join(e["part"]["text"] for e in events if e["type"] == "reasoning")
+        if (len(calls) != quick_calls or trace.count("高速生成") != quick_calls
+                or "Babelea · 照合完了" not in trace or "回答審査" not in trace):
+            raise RuntimeError("Expected accelerated calls, Babelea and answer review")
     return calls, answers[-1], time.monotonic() - started
 
 
@@ -55,8 +62,53 @@ def test_swarm(directory):
     raise RuntimeError("Missing MiniDora result or incorrect top index")
 
 
+def test_quick(directory):
+    fixture = directory / "entry.txt"
+    for name in ("read", "grep", "glob"):
+        marker = "MIO" + secrets.token_hex(4).upper()
+        if name == "read":
+            fixture.write_text(marker + "\n", encoding="utf-8")
+            prompt = f"readツールで {fixture} を必ず一度読み、ファイルの中にある識別子だけをそのまま答えてください。"
+        elif name == "grep":
+            fixture.write_text("lookup " + marker + "\n", encoding="utf-8")
+            prompt = f"grepツールで {directory} から「lookup」を一度検索し、ヒットした行の識別子だけ答えてください。"
+        else:
+            (directory / f"sample-{marker}.txt").write_text("test\n", encoding="utf-8")
+            prompt = f"globツールで {directory} から「sample-*.txt」を一度検索し、該当するファイル名だけ答えてください。"
+        calls, answer, seconds = run(Path.home(), prompt, quick_calls=1)
+        if calls[0]["tool"] != name or marker not in calls[0]["state"]["output"] or marker not in answer:
+            raise RuntimeError(f"Missing {name} result or incorrect identifier")
+        print(f"PASS {name} with evidence ({seconds:.2f}s)", flush=True)
+
+
+def test_mekiki():
+    calls, answer, seconds = run(Path.home(), "Mekikiで公開パッケージ crates:serde を検証してください。",
+                                 quick_calls=2)
+    programs = [c["state"]["input"].get("code") for c in calls]
+    if any(c["tool"] != "execute" for c in calls) or programs != [
+            'return search({namespace:"mekiki"})',
+            'return await tools.mekiki.oss_verify({"ecosystem":"crates","package":"serde","privacy":"strict"})']:
+        raise RuntimeError("Unexpected Code Mode calls")
+    report = json.loads(calls[-1]["state"]["output"])
+    if (report["target"] != "serde" or report["ecosystem"] != "crates"
+            or f'{report["status"]}（{report["recommended_action"]}）' not in answer
+            or any(flag not in answer for flag in report["risk_flags"][:4])):
+        raise RuntimeError("Mekiki result did not match the reviewed answer")
+    print(f"PASS Mekiki report matched ({seconds:.2f}s)", flush=True)
+
+
 if __name__ == "__main__":
     os.umask(0o077)
-    with tempfile.TemporaryDirectory() as folder:
-        test_read(Path(folder))
-        test_swarm(Path(folder))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--quick-tools", action="store_true", help="Check read, grep and glob with evidence")
+    parser.add_argument("--mekiki", action="store_true", help="Request live verification of public crates:serde")
+    options = parser.parse_args()
+    if options.quick_tools:
+        with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-bench-") as folder:
+            test_quick(Path(folder))
+    if options.mekiki:
+        test_mekiki()
+    if not (options.quick_tools or options.mekiki):
+        with tempfile.TemporaryDirectory() as folder:
+            test_read(Path(folder))
+            test_swarm(Path(folder))
