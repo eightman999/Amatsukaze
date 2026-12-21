@@ -67,6 +67,7 @@ class Turn:
     expected_ids: tuple[str, ...] = ()
     task: edit_tools.Report | None = None
     workspace_name: str | None = None
+    shadow_candidates: tuple[str, ...] | None = None
 
     def select(self, row):
         self.record = row

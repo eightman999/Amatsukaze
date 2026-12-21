@@ -1,0 +1,211 @@
+diff --git a/tools/server/CMakeLists.txt b/tools/server/CMakeLists.txt
+index 9f9393f..a98dea3 100644
+--- a/tools/server/CMakeLists.txt
++++ b/tools/server/CMakeLists.txt
+@@ -40,4 +40,5 @@ target_include_directories(${TARGET} PRIVATE ${PROJECT_SOURCE_DIR})
+ target_link_libraries(${TARGET} PUBLIC llama-common mtmd ${CMAKE_THREAD_LIBS_INIT})
+ target_link_libraries(${TARGET} PRIVATE vendor::hash)
++target_link_libraries(server-context PUBLIC "${CMAKE_BINARY_DIR}/libmio_pages.a" dl)
+
+ # llama-server-impl: server logic, reusable by app
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 4b3576a..cd743b7 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -388,4 +388,17 @@ struct server_slot {
+         }
+
++        // Only page a complete, unperturbed, single-model sequence.
++        if (!ctx_dft && prompt.n_tokens() >= 64 && std::getenv("MIO_MUGEN_DIR")) {
++            auto & data = cur->data;
++            if (auto * handle = mio_page_save(data.main.data(), n_tgt)) {
++                data.page.reset(handle, mio_page_drop);
++                data.paged_bytes = n_tgt;
++                common_state_data().swap(data.main);
++                fprintf(stderr, "mio-native spill tokens=%d bytes=%zu\n", prompt.n_tokens(), n_tgt);
++            } else {
++                fprintf(stderr, "mio-native spill-failed fallback=ram\n");
++            }
++        }
++
+         SLT_TRC(*this, "prompt cache save took %.2f ms\n", (ggml_time_us() - t_start) / 1000.0);
+
+@@ -1196,6 +1209,17 @@ private:
+     bool sleeping = false;
+
+-    float    last_wss_scale = 0.0f;
+-    uint32_t last_wss_seed  = LLAMA_DEFAULT_SEED;
++    bool mio_retry = false;
++
++    void mio_reset(server_slot & slot) {
++        if (!mio_retry) {
++            return;
++        }
++        llama_synchronize(ctx_tgt);
++        slot.prompt_clear();
++        llama_memory_seq_rm(llama_get_memory(ctx_tgt), 1, -1, -1);
++        const int n = llama_model_perturb_norms(model_tgt, 0.0f, 0);
++        fprintf(stderr, "mio-native reset norms=%d\n", n);
++        mio_retry = false;
++    }
+
+     int64_t t_last_load_progress_ms = 0;
+@@ -1372,4 +1396,9 @@ private:
+         }
+
++        // A retry owns the model until release. Never mutate mapped or shared weights.
++        if (params_base.n_parallel != 1 || params_base.load_mode != LLAMA_LOAD_MODE_NONE) {
++            fprintf(stderr, "mio-native requires -np 1, --load-mode none\n");
++            return false;
++        }
+         // Reserve companion KV sequences for FLEx (one per parallel slot) and share n_ctx cleanly
+         params_base.kv_unified = true;
+@@ -1616,4 +1645,5 @@ private:
+
+             slot.callback_on_release = [this](int id_slot) {
++                mio_reset(*get_slot_by_id(id_slot));
+                 queue_tasks.pop_deferred_task(id_slot);
+             };
+@@ -2175,4 +2205,5 @@ private:
+                     slot.flex_last_logits.assign(neg_logits, neg_logits + n_vocab);
+                     slot.flex_n_past = n_neg;
++                    fprintf(stderr, "mio-native flex tokens=%d\n", n_neg);
+                     SRV_INF("flex: prefilled %d neg tokens on seq %d (lambda=%.3f, alpha=%.4f)\n",
+                             slot.flex_n_past, slot.flex_seq_id,
+@@ -2185,4 +2216,9 @@ private:
+                 }
+             }
++            if (!slot.flex_active) {
++                send_error(*slot.task, "FLEx unavailable", ERROR_TYPE_SERVER);
++                slot.reset();
++                return false;
++            }
+         }
+
+@@ -3161,27 +3197,36 @@ private:
+                     }
+
+-                    // Apply norm-layer Weight-Space Sampling (WSS) if scale or seed changed
+-                    {
+-                        const float eff_scale = task.params.sampling.wss_scale;
+-                        uint32_t eff_seed = task.params.sampling.wss_seed;
+-                        if (eff_scale > 0.0f && eff_seed == LLAMA_DEFAULT_SEED) {
+-                            eff_seed = std::random_device{}();
++                    // Check before touching weights, including deferred/cancelled tasks.
++                    mio_reset(*slot);
++                    const auto & sampling = task.params.sampling;
++                    if (sampling.wss_scale != 0 || sampling.flex_lambda != 0) {
++                        const auto limit = task.params.n_predict;
++                        if (task.is_parent() || task.is_child() || task.params.cache_prompt ||
++                                task.type != SERVER_TASK_TYPE_COMPLETION || limit <= 0 || limit > 512 ||
++                                !(sampling.wss_scale >= 0 && sampling.wss_scale <= 0.05f) ||
++                                !(sampling.flex_lambda >= 0 && sampling.flex_lambda <= 0.5f) ||
++                                !(sampling.flex_alpha > 0 && sampling.flex_alpha <= 1) ||
++                                (sampling.flex_lambda > 0 && task.flex_neg_tokens.empty()) ||
++                                task.flex_neg_tokens.size() > 2048 ||
++                                task.tokens.size() + task.flex_neg_tokens.size() + 2*limit + 256 > size_t(slot->n_ctx)) {
++                            send_error(task, "unsupported isolated retry", ERROR_TYPE_INVALID_REQUEST);
++                            break;
+                         }
+-                        if (eff_scale != last_wss_scale || (eff_scale > 0.0f && eff_seed != last_wss_seed)) {
+-                            const int32_t n_norms = llama_model_perturb_norms(model_tgt, eff_scale, eff_seed);
+-                            SRV_INF("norm-wss: updated %d norm tensors (scale=%.5f, seed=%u)\n", n_norms, eff_scale, eff_seed);
+-                            for (auto & s_slot : slots) {
+-                                s_slot.prompt_clear();
+-                            }
+-                            if (prompt_cache) {
+-                                prompt_cache->states.clear();
++                        if (prompt_cache && slot->prompt_save(*prompt_cache)) {
++                            prompt_cache->update();
++                        }
++                        slot->prompt_clear();
++                        llama_synchronize(ctx_tgt);
++                        mio_retry = true;
++                        if (sampling.wss_scale > 0) {
++                            const int n = llama_model_perturb_norms(model_tgt, sampling.wss_scale, sampling.wss_seed);
++                            fprintf(stderr, "mio-native wss norms=%d\n", n);
++                            if (n <= 0) {
++                                mio_reset(*slot);
++                                send_error(task, "WSS unavailable", ERROR_TYPE_SERVER);
++                                break;
+                             }
+-                            last_wss_scale = eff_scale;
+-                            last_wss_seed = eff_seed;
+                         }
+-                    }
+-
+-                    // the task is not deferred past this point
+-                    if (plan.update_cache && prompt_cache) {
++                    } else if (plan.update_cache && prompt_cache) {
+                         update_prompt_cache(*slot, task);
+                     }
+@@ -3193,4 +3238,5 @@ private:
+                         }
+                     } else if (!launch_slot_with_task(*slot, std::move(task))) {
++                        mio_reset(*slot);
+                         SRV_ERR("failed to launch slot with task, id_task = %d\n", id_task);
+                         break; // drop the task
+@@ -4421,4 +4467,5 @@ private:
+
+                         slot.stats.n_prompt_cached    = n_past;
++                        fprintf(stderr, "mio-native input=%d reused=%d\n", slot.task->n_tokens(), n_past);
+                         slot.stats.n_prompt_processed = 0;
+
+diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
+index 526a144..20aadcb 100644
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -231,5 +231,19 @@ bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tok
+
+         {
+-            const auto & data = it_best->data.main;
++            const auto & entry = it_best->data;
++            common_state_data loaded;
++            if (entry.page) {
++                try {
++                    loaded.resize(entry.paged_bytes);
++                } catch (const std::bad_alloc &) {
++                    return false;
++                }
++                if (!mio_page_read(entry.page.get(), loaded.data(), loaded.size())) {
++                    fprintf(stderr, "mio-native read-failed fallback=prefill\n");
++                    states.erase(it_best);
++                    return false;
++                }
++            }
++            const auto & data = entry.page ? loaded : entry.main;
+
+             const size_t size = data.size();
+@@ -258,4 +272,8 @@ bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tok
+         }
+
++        if (it_best->data.page) {
++            fprintf(stderr, "mio-native restored prefix=%d bytes=%zu\n", lcp_best, it_best->data.paged_bytes);
++        }
++
+         SRV_DBG("%s", "__TEST_TAG_PROMPT_CACHE_RESTORE__\n");
+
+diff --git a/tools/server/server-slot-sched.h b/tools/server/server-slot-sched.h
+index f1be0fe..049c091 100644
+--- a/tools/server/server-slot-sched.h
++++ b/tools/server/server-slot-sched.h
+@@ -54,10 +54,18 @@ struct server_prompt {
+ };
+
++extern "C" {
++    void * mio_page_save(const uint8_t * src, size_t bytes);
++    bool mio_page_read(void * page, uint8_t * dst, size_t bytes);
++    void mio_page_drop(void * page);
++}
++
+ struct server_prompt_data {
+     common_state_data main;
+     common_state_data drft;
++    std::shared_ptr<void> page = {};
++    size_t paged_bytes = 0;
+
+     size_t size() const {
+-        return main.size() + drft.size();
++        return main.size() + drft.size() + paged_bytes;
+     }
+ };

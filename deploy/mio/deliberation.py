@@ -171,6 +171,9 @@ class Deliberation:
             return "", "skip"
         writing = bool(note and state["permitted"])
         pool = [] if task else [row for row in state["candidates"] if assignment(row["text"])]
+        if turn is not None and not task and not note and not _REQUEST.search(query):
+            # Only the current operator's eligible, scoped recall results.
+            turn.shadow_candidates = tuple(row["text"] for row in pool[:8])
         # When there is no memory choice, spend the Muse vote on the answer.
         if turn is not None and not writing and not pool and not _REQUEST.search(query):
             if (state["recall"] and personal_question(query)
