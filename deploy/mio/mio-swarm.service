@@ -1,0 +1,20 @@
+[Unit]
+Description=Amatsukaze MiniDora Swarm and private OpenCode endpoint
+After=mio-muse.service
+Wants=mio-muse.service
+
+[Service]
+WorkingDirectory=%h/.local/share/amatsukaze
+RuntimeDirectory=mio-swarm
+RuntimeDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+Environment=OMP_NUM_THREADS=1 CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1
+ExecStart=%h/.local/share/amatsukaze/bin/python -I -B -u gateway/gateway.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

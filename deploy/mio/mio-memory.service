@@ -1,0 +1,20 @@
+[Unit]
+Description=Amatsukaze existing individual (explicit memory requests only)
+After=mio-muse.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+WorkingDirectory=%h/.local/share/amatsukaze
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+ExecStartPre=/usr/bin/test -s individual/identity-manifest.json
+ExecStartPre=/usr/bin/test -s individual/kamimusuhi.sqlite
+ExecStart=%h/.local/share/amatsukaze/bin/amatsukaze --cuda --no-writer --home . --port 18763
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target
