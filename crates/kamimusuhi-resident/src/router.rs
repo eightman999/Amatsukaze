@@ -89,7 +89,7 @@ fn request_private(shared: &Shared, request: &RouteRequest) -> bool {
         || request
             .body
             .get("kamimusuhi_private")
-            .is_some_and(|v| v != false)
+            .is_some_and(|flag| flag.as_bool() != Some(false))
 }
 
 /// The lane an auto-routed request belongs to. An explicit
@@ -2975,41 +2975,90 @@ mod tests {
         pinned.body["model"] = json!("free/alternate");
         assert!(plan(&s, &pinned).is_err());
 
-        // The operator can allow public requests. Explicitly private and
-        // malformed flags must still fail closed on that node.
+        // Only the operator can allow public requests.
         s.config.routing.private_by_default = false;
         let public_names = names(&plan(&s, &public).expect("public plan"));
         assert_eq!(public_names.first().map(String::as_str), Some("free"));
         assert!(plan(&s, &pinned).is_ok());
-        for flag in [json!(true), json!("false"), Value::Null] {
-            pinned.body["kamimusuhi_private"] = flag;
-            assert!(plan(&s, &pinned).is_err());
+    }
+
+    #[test]
+    fn only_explicit_boolean_false_or_an_omitted_flag_can_use_a_public_tier() {
+        let (mut s, _dir) = shared();
+        let mut public = s.config.tiers[2].clone();
+        public.name = "public".into();
+        public.billing = Some(crate::config::TierBilling::FreeTier);
+        public.privacy_ok_for_private_memory = Some(false);
+        s.config.tiers = vec![public];
+        s.config.routing.private_by_default = false;
+        for model in ["auto", "public", "public/other"] {
+            let mut request = test_request(model);
+            assert!(plan(&s, &request).is_ok(), "omitted flag on {model}");
+            for flag in [
+                json!(true),
+                json!("false"),
+                Value::Null,
+                json!(0),
+                json!([]),
+                json!({}),
+            ] {
+                request.body["kamimusuhi_private"] = flag;
+                assert!(plan(&s, &request).is_err(), "malformed flag on {model}");
+            }
+            request.body["kamimusuhi_private"] = json!(false);
+            assert!(plan(&s, &request).is_ok());
+            request.body["kamimusuhi_zdr_required"] = json!(true);
+            assert!(plan(&s, &request).is_err());
         }
-        pinned.body["kamimusuhi_private"] = json!(false);
-        pinned.body["kamimusuhi_zdr_required"] = json!(true);
-        assert!(plan(&s, &pinned).is_err());
     }
 
     #[test]
     fn privacy_floor_prevents_dispatch_to_a_public_only_fixture() {
         let (mut s, _dir) = shared();
-        let public_only = FixtureServer::always(FixtureResponse::RawHttp {
-            response: "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".to_owned(),
-        })
-        .unwrap();
-        let mut tier = s.config.tiers[0].clone();
+        let public_only = FixtureServer::always(FixtureResponse::ok("public response")).unwrap();
+        let mut tier = s.config.tiers[2].clone();
         tier.base_url = public_only.base_url();
         tier.name = "public".to_owned();
         tier.billing = Some(crate::config::TierBilling::FreeTier);
         tier.privacy_ok_for_private_memory = Some(false);
         s.config.tiers = vec![tier];
         s.set_tier("public", Ok(Value::Null), 1);
-        for model in ["auto", "public", "public/other"] {
+        let models = ["auto", "public", "public/other"];
+        for model in models {
             let mut request = test_request(model);
             request.body["kamimusuhi_private"] = json!(false);
-            assert_ne!(route(&s, &request).status, 200);
-            assert_eq!(public_only.request_count(), 0);
+            let denied = route(&s, &request);
+            assert!(denied.attempts.is_empty(), "{model}");
+            assert_ne!(denied.status, 200);
         }
+        assert_eq!(public_only.request_count(), 0);
+
+        // Opting out of the default does not relax a per-request restriction.
+        s.config.routing.private_by_default = false;
+        for model in models {
+            let mut request = test_request(model);
+            for flag in [json!(true), json!("false"), Value::Null, json!(0)] {
+                request.body["kamimusuhi_private"] = flag;
+                let denied = route(&s, &request);
+                assert!(denied.attempts.is_empty());
+                assert_ne!(denied.status, 200);
+            }
+            request.body["kamimusuhi_private"] = json!(false);
+            request.body["kamimusuhi_zdr_required"] = json!(true);
+            let denied = route(&s, &request);
+            assert!(denied.attempts.is_empty());
+            assert_ne!(denied.status, 200);
+        }
+        assert_eq!(public_only.request_count(), 0);
+
+        // The very same upstream must be reachable when both policies allow it.
+        for (i, model) in models.into_iter().enumerate() {
+            let mut request = test_request(model);
+            request.body["kamimusuhi_private"] = json!(false);
+            assert_eq!(route(&s, &request).status, 200, "{model}");
+            assert_eq!(public_only.request_count(), i + 1, "{model}");
+        }
+        assert_eq!(public_only.request_count(), models.len());
     }
 
     #[test]

@@ -290,6 +290,21 @@ pub fn parse(messages: &Value) -> Result<Turn> {
             }
         }
     }
+    project(q, history, past, seen)
+}
+
+// Accept typed local rows only. Terminal input is never parsed as a workspace,
+// even when it contains section headers or JSON supplied by the user.
+pub fn local_turn(q: &str, history: &[Value]) -> Result<Turn> {
+    project(q, history, &[], HashSet::new())
+}
+
+fn project<'a>(
+    q: &str,
+    history: &'a [Value],
+    past: &'a [Value],
+    mut seen: HashSet<&'a str>,
+) -> Result<Turn> {
     ensure!(
         !q.trim().is_empty()
             && q.len() <= 8192

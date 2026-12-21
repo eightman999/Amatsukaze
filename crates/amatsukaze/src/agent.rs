@@ -143,7 +143,11 @@ impl Agent {
     ) -> Result<Self> {
         let head = retrieval::heads()?
             .arms
-            .remove("fusion")
+            .remove(if models.portable {
+                "without_babelea"
+            } else {
+                "fusion"
+            })
             .context("fusion head")?;
         let remote = host.map(remote::connect).transpose()?;
         Ok(Self {
@@ -169,6 +173,12 @@ impl Agent {
         });
         order.truncate(k);
         Ok(order)
+    }
+    pub fn usage(&self, q: &str, answer: &mut String, limit: usize) -> Result<(Value, bool)> {
+        self.models.usage(q, answer, limit)
+    }
+    pub fn forget_vectors(&mut self) {
+        self.models.forget_vectors();
     }
     pub fn reply(&mut self, turn: &Turn) -> Result<(String, Value)> {
         let start = Instant::now();
@@ -223,6 +233,12 @@ impl Agent {
                 )),
             };
         }
+        if q == "/ci" && self.models.portable {
+            return Ok((
+                "unavailable",
+                "端末版では外部の CI ツールを実行しません。".into(),
+            ));
+        }
         if q == "/ci" {
             return match ci_text(&self.models.home) {
                 Ok(text) => Ok(("lci-plan", text)),
@@ -251,7 +267,12 @@ impl Agent {
             } else {
                 ""
             };
-            return Ok(("help", format!("{HELP}{extra}{suffix}")));
+            let help = if self.models.portable {
+                HELP.split_once("\n- /ci").map_or(HELP, |(local, _)| local)
+            } else {
+                HELP
+            };
+            return Ok(("help", format!("{help}{extra}{suffix}")));
         }
         if re!(r"^/review(?:\s|$)").is_match(q) {
             let snippet = q[7..].trim_start();

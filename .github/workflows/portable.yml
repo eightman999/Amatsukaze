@@ -1,0 +1,47 @@
+name: Portable terminal
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terminal:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check the worker protocol without PyTorch or weights
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then python=python; else python=python3; fi
+          "$python" -B -m unittest discover -s scripts/fusion/portable -v
+      - name: Compile and link the CLI without starting it
+        run: cargo build --locked -p amatsukaze --bin amatsukaze
+      - name: Check terminal sessions, evidence and write deadlines
+        run: >-
+          cargo test --locked -p amatsukaze --bin amatsukaze -- portable:: envelope::tests rpc::blocked_write
+      - name: Check journal discovery and routing without any server
+        if: runner.os == 'Linux'
+        run: >-
+          cargo test --locked -p kamimusuhi-resident --lib --
+          dialogue::tests::fast_head_matches_value_field_access_or_defers
+          dialogue::tests::history_discovers_the_same_subjects_with_or_without_a_filter
+          dialogue::tests::history_distinguishes_new_partial_and_unreadable_journals
+          router::tests::production_plan_keeps_private_turns_off_untrusted_free_tiers
+          router::tests::only_explicit_boolean_false_or_an_omitted_flag_can_use_a_public_tier
+      - name: Check documentation links and examples
+        if: runner.os == 'Linux'
+        run: bash scripts/check-docs

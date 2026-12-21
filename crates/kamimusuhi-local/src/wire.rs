@@ -5,6 +5,7 @@ use std::{
     io::{Read, Write},
     net::TcpStream,
 };
+use subtle::ConstantTimeEq;
 const MAX_HEAD: usize = 16384;
 const MAX_BODY: usize = 524288;
 
@@ -15,9 +16,42 @@ pub enum Request {
     FailedIntake,
 }
 pub fn parse(reader: &mut impl Read, port: u16, demo: bool) -> std::result::Result<Request, u16> {
+    match parse_inner(reader, port, demo, None)? {
+        ApiRequest::Models => Ok(Request::Models),
+        ApiRequest::Completion(body) => Ok(Request::Completion(body)),
+        ApiRequest::Talk(_) if demo => Ok(Request::FailedIntake),
+        _ => Err(404),
+    }
+}
+
+pub enum ApiRequest {
+    Models,
+    Completion(Vec<u8>),
+    Talk(Vec<u8>),
+    History(Vec<u8>),
+    Clear(Vec<u8>),
+}
+
+pub fn parse_api(
+    reader: &mut impl Read,
+    port: u16,
+    token: &str,
+) -> std::result::Result<ApiRequest, u16> {
+    if token.is_empty() {
+        return Err(401);
+    }
+    parse_inner(reader, port, false, Some(token))
+}
+
+fn parse_inner(
+    reader: &mut impl Read,
+    port: u16,
+    demo: bool,
+    token: Option<&str>,
+) -> std::result::Result<ApiRequest, u16> {
     let mut buffer = [0; MAX_HEAD];
     let mut size = 0;
-    let (start, n, intake) = loop {
+    let (start, n, route) = loop {
         let mut slots = [httparse::EMPTY_HEADER; 48];
         let mut head = httparse::Request::new(&mut slots);
         let n = reader.read(&mut buffer[size..]).map_err(|_| 400_u16)?;
@@ -32,12 +66,26 @@ pub fn parse(reader: &mut impl Read, port: u16, demo: bool) -> std::result::Resu
         let mut host = None;
         let mut content_type = None;
         let mut length = None;
+        let mut authorized = false;
         for h in head.headers {
             let val = std::str::from_utf8(h.value).map_err(|_| 400_u16)?.trim();
             match h.name.to_ascii_lowercase().as_str() {
                 "host" if host.replace(val).is_some() => return Err(404),
                 "content-type" if content_type.replace(val).is_some() => return Err(400),
                 "content-length" if length.replace(val).is_some() => return Err(400),
+                "authorization" if token.is_some() => {
+                    let supplied = val.strip_prefix("Bearer ").ok_or(401u16)?;
+                    if authorized
+                        || !bool::from(
+                            supplied
+                                .as_bytes()
+                                .ct_eq(token.unwrap_or_default().as_bytes()),
+                        )
+                    {
+                        return Err(401);
+                    }
+                    authorized = true;
+                }
                 "authorization"
                 | "proxy-authorization"
                 | "origin"
@@ -55,17 +103,26 @@ pub fn parse(reader: &mut impl Read, port: u16, demo: bool) -> std::result::Resu
         {
             return Err(404);
         }
+        if token.is_some() && !authorized {
+            return Err(401);
+        }
         if head.method == Some("GET")
             && head.path == Some("/v1/models")
             && start == size
             && matches!(length, None | Some("0"))
         {
-            return Ok(Request::Models);
+            return Ok(ApiRequest::Models);
         }
-        let intake = demo && head.path == Some("/v1/kamimusuhi/talk");
-        if head.method != Some("POST") || !(intake || head.path == Some("/v1/chat/completions")) {
+        if head.method != Some("POST") {
             return Err(404);
         }
+        let route: fn(Vec<u8>) -> ApiRequest = match head.path {
+            Some("/v1/chat/completions") => ApiRequest::Completion,
+            Some("/v1/kamimusuhi/talk") if demo || authorized => ApiRequest::Talk,
+            Some("/v1/kamimusuhi/history") if authorized => ApiRequest::History,
+            Some("/v1/amatsukaze/clear") if authorized => ApiRequest::Clear,
+            _ => return Err(404),
+        };
         if !content_type.is_some_and(|s| {
             s.split(';')
                 .next()
@@ -78,7 +135,7 @@ pub fn parse(reader: &mut impl Read, port: u16, demo: bool) -> std::result::Resu
             .and_then(|s| s.parse::<usize>().ok())
             .filter(|&n| n > 0 && n <= MAX_BODY)
             .ok_or(400_u16)?;
-        break (start, n, intake);
+        break (start, n, route);
     };
     if size - start > n {
         return Err(400);
@@ -88,16 +145,13 @@ pub fn parse(reader: &mut impl Read, port: u16, demo: bool) -> std::result::Resu
     reader
         .read_exact(&mut body[size - start..])
         .map_err(|_| 400_u16)?;
-    Ok(if intake {
-        Request::FailedIntake
-    } else {
-        Request::Completion(body)
-    })
+    Ok(route(body))
 }
 pub fn write(stream: &mut TcpStream, status: u16, response: Value) -> Result<()> {
     let text = match status {
         200 => "OK",
         400 => "Bad Request",
+        401 => "Unauthorized",
         404 => "Not Found",
         _ => "Service Unavailable",
     };

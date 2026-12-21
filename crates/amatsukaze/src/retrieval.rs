@@ -196,7 +196,13 @@ pub fn matrix(m: &mut Models, q: &str, texts: &[&str], vectors: &[View]) -> Resu
         "misaligned documents"
     );
     let query = View::new(m, q, true)?;
-    let slots = babelea(&m.home, q, texts)?;
+    // The portable session uses the frozen without_babelea head. Keep the
+    // native path strict: never silently drop an unavailable local CLI.
+    let slots = if m.portable {
+        vec![0.; texts.len()]
+    } else {
+        babelea(&m.home, q, texts)?
+    };
     Ok(vectors
         .iter()
         .zip(slots)

@@ -1,17 +1,34 @@
-//! Narrow, single-request JSONL transport for the two native workers.
+//! Narrow, single-request JSONL transport for local and remote model workers.
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    process::{Child, ChildStdin, Command, Stdio},
-    sync::mpsc::{self, Receiver},
+    process::{Child, Command, Stdio},
+    sync::mpsc::{self, Receiver, SyncSender},
     thread,
     time::{Duration, Instant},
 };
 
+struct Frame {
+    body: Vec<u8>,
+    done: SyncSender<std::io::Result<()>>,
+}
+
+// Never let a worker that stopped reading stdin hold the requesting thread.
+// Only one frame can be in flight, and a timeout permanently closes the pipe.
+fn send_frame(tx: &SyncSender<Frame>, body: Vec<u8>, deadline: Instant) -> Result<()> {
+    let (done, written) = mpsc::sync_channel(1);
+    tx.try_send(Frame { body, done })
+        .map_err(|_| anyhow::anyhow!("worker input unavailable"))?;
+    written
+        .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        .context("model write timed out or closed")??;
+    Ok(())
+}
+
 pub struct Pipe {
     child: Child,
-    tx: Option<ChildStdin>,
+    tx: Option<SyncSender<Frame>>,
     rx: Receiver<Result<Value>>,
     wait: Duration,
     broken: bool,
@@ -20,7 +37,17 @@ pub struct Pipe {
 impl Pipe {
     pub fn start(cmd: &mut Command, startup: u64, wait: u64) -> Result<(Self, Value)> {
         let mut child = cmd.stdout(Stdio::piped()).stdin(Stdio::piped()).spawn()?;
-        let tx = child.stdin.take();
+        let mut input = child.stdin.take().context("stdin")?;
+        let (tx, frames) = mpsc::sync_channel::<Frame>(1);
+        thread::spawn(move || {
+            while let Ok(frame) = frames.recv() {
+                let result = input.write_all(&frame.body).and_then(|_| input.flush());
+                let failed = result.is_err();
+                if frame.done.send(result).is_err() || failed {
+                    break;
+                }
+            }
+        });
         let output = child.stdout.take().context("stdout")?;
         let (sender, rx) = mpsc::sync_channel(1);
         thread::spawn(move || {
@@ -46,7 +73,7 @@ impl Pipe {
         });
         let mut pipe = Self {
             child,
-            tx,
+            tx: Some(tx),
             rx,
             wait: Duration::from_secs(wait),
             broken: true,
@@ -65,14 +92,25 @@ impl Pipe {
         ensure!(body.len() < 65535, "message too large");
         body.push(b'\n');
         self.broken = true;
-        let out = self.tx.as_mut().context("stdin")?;
-        out.write_all(&body)?;
-        out.flush()?;
-        let result = self
-            .rx
-            .recv_timeout(self.wait)
-            .context("no reply from model")??;
-        ensure!(result.is_object(), "invalid reply");
+        let deadline = Instant::now() + self.wait;
+        let result = (|| -> Result<Value> {
+            send_frame(self.tx.as_ref().context("stdin")?, body, deadline)?;
+            let reply = self
+                .rx
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .context("no reply from model")??;
+            ensure!(reply.is_object(), "invalid reply");
+            Ok(reply)
+        })();
+        let result = match result {
+            Ok(reply) => reply,
+            Err(error) => {
+                self.tx.take();
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                return Err(error);
+            }
+        };
         self.broken = false;
         if result.get("error").is_some() {
             bail!("model returned an error");
@@ -93,6 +131,18 @@ impl Drop for Pipe {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+#[cfg(test)]
+#[test]
+fn blocked_write_does_not_consume_a_second_timeout_or_retry() {
+    let (tx, frames) = mpsc::sync_channel(1);
+    let err = send_frame(&tx, vec![1], Instant::now()).unwrap_err();
+    assert!(err.to_string().contains("model write"));
+    let frame = frames.try_recv().unwrap();
+    assert_eq!(frame.body, vec![1]);
+    assert!(frame.done.send(Ok(())).is_err());
+    assert!(frames.try_recv().is_err());
 }
 
 #[cfg(all(test, unix))]
