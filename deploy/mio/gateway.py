@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer
+import edit_tools
 import read_tools
 import multi_tools
 import evidence
@@ -231,6 +232,24 @@ def select_tool(upstream, body, offer, wait, progress):
 
 def quick_request(req, body, turn, server, wait, progress):
     """Return (proposed reply, ready for text). Never execute a client tool here."""
+    if server.edit_tools:
+        action = edit_tools.advance(req, body, turn, loads)
+        if isinstance(action, edit_tools.Step):
+            name = action.items[0].name
+            progress(f"Muse が {name} の要求を確認中")
+            result = select_tool(server.upstream, body, action, wait, progress)
+            if result:
+                progress(f"{name} の要求を高速生成")
+                return result, False
+            # Do not let a refused edit/check turn into an unbounded retry.
+            action = edit_tools.STOP
+        if action is not None:
+            turn.task = action
+            if action.verified:
+                turn.outputs = action.outputs
+                turn.engine = server.engine
+            msg = {"role": "assistant", "content": action.text}
+            return {"choices": [{"message": msg, "finish_reason": "stop"}]}, False
     if server.multi_tools:
         step = multi_tools.advance(req, body, turn, loads)
         if isinstance(step, multi_tools.Batch):
@@ -309,7 +328,7 @@ def reviewed_answer(team, turn, body, result, repeat, notify):
                 choice["message"]["content"] = value
                 choice["finish_reason"] = "stop"
             notify("回答審査 · " + {"keep": "採用", "reference": "確認済みの記録を採用",
-                                      "oss": "検証結果を採用", "abstain": "根拠不足のため保留"}[decision])
+                                      "task": "ツールの実行結果を採用", "oss": "検証結果を採用", "abstain": "根拠不足のため保留"}[decision])
             return ("revised-" if attempt else "") + decision
         if attempt or choice["finish_reason"] == "length":
             choice["message"]["content"] = "回答の根拠を確認できませんでした。条件をもう少し教えてください。"
@@ -602,6 +621,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     progress = False
     review = None
     answers = False
+    edit_tools = False
     multi_tools = False
     quick_tools = False
     mekiki = False
@@ -634,10 +654,12 @@ def main():
         server.answers = os.environ.get("MIO_ANSWER_REVIEW") == "1"
         require(not server.answers or server.review is not None)
         server.quick_tools = os.environ.get("MIO_QUICK_TOOLS") == "1"
+        server.edit_tools = os.environ.get("MIO_EDIT_TOOLS") == "1"
         server.multi_tools = os.environ.get("MIO_MULTI_TOOLS") == "1"
         server.mekiki = os.environ.get("MIO_MEKIKI") == "1"
         require(not server.quick_tools or server.answers)
-        require(not (server.mekiki or server.multi_tools) or (server.quick_tools and os.environ.get("MIO_EVIDENCE_ENGINE")))
+        require(not (server.mekiki or server.multi_tools or server.edit_tools)
+                or (server.quick_tools and os.environ.get("MIO_EVIDENCE_ENGINE")))
         if engine := os.environ.get("MIO_EVIDENCE_ENGINE"):
             server.engine = evidence.check_binary(Path(engine))
         print("MiniDora Swarm ready on CPU", flush=True)
