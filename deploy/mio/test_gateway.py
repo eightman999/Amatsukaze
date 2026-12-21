@@ -310,6 +310,59 @@ class HTTP(unittest.TestCase):
             self.assertEqual(res.status, 200)
             return json.loads(res.read())["choices"][0]["message"]
 
+    @patch("gateway.answer.decide", return_value=("keep", ""))
+    def test_manual_recheck_uses_private_companion_only(self, decide):
+        self.server.answers = self.server.adaptive = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        client = MagicMock()
+        reply = client.getresponse.return_value
+        reply.status = 200
+        reply.read.return_value = gateway.dump(dict(content="15", stop=True, stop_type="eos",
+            tokens_evaluated=20, tokens_predicted=1, truncated=False))
+        req = dict(REQUEST, messages=[SYSTEM, dict(USER, content="9+6は？"),
+                   dict(role="assistant", content="rejected-draft"), dict(USER, content="前の回答を見直して。")])
+        with patch("gateway.render_text", side_effect=lambda _, item: dict(
+                prompt=str(item["messages"]), n_predict=item["max_tokens"])) as render:
+            result = self.implementation_call(client, req)
+        self.assertEqual(result, dict(role="assistant", content="15"))
+        self.assertEqual(render.call_count, 2)
+        _, path, data, _ = client.request.call_args.args
+        self.assertEqual(path, "/completion")
+        retry = json.loads(data)
+        self.assertFalse(retry["cache_prompt"])
+        self.assertEqual(retry["n_predict"], 512)
+        self.assertIn("rejected-draft", retry["flex_neg_prompt"])
+        self.assertNotIn("rejected-draft", retry["prompt"])
+        self.assertNotIn("environment", retry["flex_neg_prompt"])
+        self.assertNotIn("tools", retry)
+        self.assertEqual(decide.call_count, 1)
+
+    @patch("gateway.answer.decide", side_effect=[("retry", "GROUNDING"), ("keep", "")])
+    def test_rejected_draft_retried_once_with_server_options(self, decide):
+        self.server.answers = self.server.adaptive = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        client = MagicMock()
+        reply = client.getresponse.return_value
+        reply.status = 200
+        rejected = draft([])
+        rejected["choices"][0]["message"]["content"] = "bad-draft"
+        reply.read.side_effect = [gateway.dump(rejected),
+            gateway.dump(dict(content="revised", stop=True, stop_type="eos",
+                              tokens_evaluated=20, tokens_predicted=1, truncated=False))]
+        with patch("gateway.render_text", side_effect=lambda _, item: dict(
+                prompt=str(item["messages"]), n_predict=item["max_tokens"])):
+            msg = self.implementation_call(client, dict(REQUEST, wss_scale=50, flex_neg_prompt="injected"))
+        self.assertEqual(msg["content"], "revised")
+        first, retry = [json.loads(c.args[2]) for c in client.request.call_args_list]
+        self.assertNotIn("wss_scale", first)
+        self.assertEqual(retry["wss_scale"], 0.04)
+        self.assertIn("bad-draft", retry["flex_neg_prompt"])
+        self.assertNotIn("bad-draft", retry["prompt"])
+        self.assertNotIn("injected", str(retry))
+        self.assertEqual(decide.call_count, 2)
+
     @patch("gateway.answer.decide", side_effect=[("keep", ""), ("retry", "NONE"), ("keep", "")])
     @patch("gateway.render_text", return_value={"prompt": "text only"})
     @patch("gateway.select_tool", return_value=None)

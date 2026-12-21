@@ -23,6 +23,7 @@ import decision
 import edit_tools
 import read_tools
 import multi_tools
+import retry as muse_retry
 import evidence
 from context import Swarm, select
 from deliberation import Deliberation, interactive, personal_question
@@ -579,17 +580,33 @@ class Handler(BaseHTTPRequestHandler):
                 turn.tool = body["messages"][-1]["content"]
         progress = notify if show else lambda _: None
         split_prefix = False
+        manual = None
+
+        def with_retry(template, failure):
+            def render(item):
+                return render_text(self.server.upstream, item)
+
+            positive = render(template)
+            if failure:
+                progress("Muse · FLEx と WSS で回答を再検討")
+                return muse_retry.params(positive, failure, render)
+            return positive
 
         def repeat(params):
             retry = Local("localhost", timeout=120)
             retry.path = self.server.upstream
             try:
-                if turn.outputs or (split_prefix and (fast or implementation) and body.get("tools")):
+                draft = result["choices"][0]["message"]["content"]
+                failure = None
+                if (self.server.adaptive and not manual and turn.mode == "direct"
+                        and not turn.record and muse_retry.eligible(turn.question, draft)):
+                    failure = (turn.question, draft)
+                if failure or turn.outputs or (split_prefix and (fast or implementation) and body.get("tools")):
                     # Only the template sees the definitions. The completion
                     # endpoint can return text only, never another invocation.
                     template = (multi_tools.answer_input(body, repair=True) if turn.outputs else
                                 dict(body, messages=params["messages"]))
-                    text_params = render_text(retry.path, template)
+                    text_params = with_retry(template, failure)
                     retry.request("POST", "/completion", dump(text_params), {"Content-Type": "application/json"})
                     response = wait(retry)
                     require(response.status == 200)
@@ -636,6 +653,10 @@ class Handler(BaseHTTPRequestHandler):
                     context = "記憶の参照・保存結果は未確認。記憶した、思い出したとは言わない。"
                     if show:
                         notify("記憶処理を確認できないため、通常の会話を続行")
+                if (self.server.shadow and turn and turn.shadow_candidates is not None
+                        and mode in ("direct", "missing", "recall")):
+                    self.server.shadow.submit(turn.question[:512], turn.shadow_candidates,
+                                              turn.record["text"] if turn.record else None)
                 if mode in ("write", "decline", "recall") or (mode in ("missing", "unavailable")
                                                              and personal_question(last["content"])):
                     body.pop("tools", None)
@@ -647,6 +668,15 @@ class Handler(BaseHTTPRequestHandler):
                         "現在の依頼を優先する。\n【今回の発言】\n" + last["content"])
             if turn:
                 turn.mode = mode
+                if self.server.adaptive and mode == "direct":
+                    manual = muse_retry.previous(body["messages"])
+                    if manual:
+                        # Re-answer the original question. The rejected answer goes
+                        # exclusively into the companion sequence, never the ballot.
+                        turn.question = manual[0]
+                        body = dict(body, messages=body["messages"][:-2])
+                        for key in ("tools", "tool_choice", "parallel_tool_calls"):
+                            body.pop(key, None)
                 if self.server.stable_prefix:
                     prepared = stable_prefix(body, turn)
                     split_prefix = prepared is not body
@@ -657,7 +687,9 @@ class Handler(BaseHTTPRequestHandler):
             fast = raw = None
             finished = False
             implementation = False
-            if turn:
+            if manual:
+                fast = with_retry(body, manual)
+            elif turn:
                 if self.server.quick_tools:
                     raw, finished = quick_request(req, body, turn, self.server, wait, progress,
                                                   compact_edits=split_prefix and self.server.compact_edits)
@@ -751,6 +783,8 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     multi_file = False
     decision = None
     selector = None
+    shadow = None
+    adaptive = False
     multi_tools = False
     stable_prefix = False
     quick_tools = False
@@ -776,13 +810,23 @@ def main():
             server.subject = json.loads((root / "config/resident.json").read_bytes())["social"]["operator_subject"]
             require(re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", server.subject))
         server.upstream = str(runtime.parent / "mio-muse/inference.sock")
-        server.rank = Swarm(root, HERE / "lock.json").rank
+        swarm = Swarm(root, HERE / "lock.json")
+        server.rank = swarm.rank
         if os.environ.get("MIO_DELIBERATION") == "1":
             require(server.subject and os.access(HERE / "mio-recall", os.X_OK))
             server.review = Deliberation(root, server.subject, server.rank,
                                          lambda params: muse_vote(server.upstream, params))
         server.answers = os.environ.get("MIO_ANSWER_REVIEW") == "1"
         require(not server.answers or server.review is not None)
+        server.adaptive = os.environ.get("MIO_FLEX_WSS") == "1"
+        require(not server.adaptive or server.answers)
+        if os.environ.get("MIO_ENGRAMER_SHADOW") == "1" and server.answers:
+            try:
+                from shadow import Shadow
+                server.shadow = Shadow(root, swarm)
+                print("Engramer shadow ready", flush=True)
+            except Exception:
+                print("Engramer shadow unavailable", flush=True)
         server.stable_prefix = os.environ.get("MIO_STABLE_PREFIX", "1") == "1"
         server.quick_tools = os.environ.get("MIO_QUICK_TOOLS") == "1"
         server.edit_tools = os.environ.get("MIO_EDIT_TOOLS") == "1"

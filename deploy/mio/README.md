@@ -226,9 +226,13 @@ install -m 600 "$MUGEN_DIR/LICENSE" "$home/bin/mugen-select.LICENSE"
 
 新版のゲートウェイを配置し、合成履歴の試験が通ったら、`mio-swarm.service` に `Environment=MIO_MUGEN_SELECTOR=%h/.local/share/amatsukaze/bin/mugen-select` を追加して設定を再読込し、`mio-swarm` を再起動する。解除はこの設定を外して同じ手順で再起動する。実行ファイルには絶対パスを使い、シンボリックリンクとグループ・その他への書き込み権限を避ける。
 
-#### 推論サーバーの変更を伴う方式
+#### Muse の GPU KV 退避・回答の再検討・記憶の並行評価
 
-[隔離試験の手順と結果](native/README.md)に、llama.cpp b13171 での Mugen KV 退避・復元と flex-wss-kit の移植をまとめた。CPU で Muse の全52層の KV を元の位置に復元し、Qwen3 で失敗例を与えた再生成と通常設定への復帰を確認した。常設の `MIO_MUGEN_SELECTOR` が有効にするのは上記の履歴選択だけで、これらの試験機能はインストーラーや OpenCode の API に追加していない。
+Linux x64 の単一利用者向けに [Muse の専用ビルドと実測](native/MUSE.md) を用意した。通常のインストールでは無効。上記の `MIO_MUGEN_SELECTOR` は引き続き履歴の選択だけを行う。
+
+- Mugen は、別の依頼で入れ替わる推論状態を退避する。以前の入力と一致した先頭部分は Q8 のまま復元し、再計算を省く。
+- FLEx・WSS は回答審査で再生成が必要になった場合と、短い一問一答の直後に「前の回答を見直して」と頼んだ場合に使う。ツールを再実行しない。
+- Engramer は既存の検索候補から別に選んだ結果を、実際の選択と比較する。回答、記憶の保存、ツールの権限には影響しない。
 
 ## Mac 側の接続
 

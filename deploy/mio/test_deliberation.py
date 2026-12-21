@@ -58,6 +58,18 @@ class Cooperation(unittest.TestCase):
     def run_turn(self, text=QUERY):
         return self.d.review(text, self.progress.append)
 
+    def test_shadow_only_receives_eligible_operator_candidates(self):
+        self.d.snapshot.return_value.update(candidates=[ROW, dict(ROW, text="パスワードは文字列")])
+        question = "好きな色は何？"
+        turn = gateway.answer.Turn(question)
+        self.d.review(question, self.progress.append, turn=turn)
+        self.assertEqual(turn.shadow_candidates, (NOTE,))
+        for q in (QUERY, "このファイルを読んで", "オフレコで答えて"):
+            other = gateway.answer.Turn(q)
+            self.d.review(q, self.progress.append, turn=other)
+            self.assertIsNone(other.shadow_candidates)
+        self.d.write.assert_not_called()
+
     def test_short_turn_still_uses_all_three(self):
         self.assertEqual(self.run_turn("こんにちは"), ("", "direct"))
         self.d.snapshot.assert_called_once_with("こんにちは", None)
