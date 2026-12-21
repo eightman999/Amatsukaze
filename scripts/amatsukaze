@@ -10,11 +10,15 @@ if [[ ${1:-} == --test ]]; then
     exec cargo test --locked --offline -p kamimusuhi-statements -p amatsukaze "$@"
 fi
 build_args=(build --locked --quiet)
-if [[ ${1:-} != --prepare ]]; then build_args+=(--offline); fi
+if [[ ${1:-} != --prepare && ${1:-} != --portable ]]; then build_args+=(--offline); fi
 packages=(-p amatsukaze --bin amatsukaze)
+if [[ $OSTYPE != darwin* || ${1:-} == --portable ]]; then
+    cargo "${build_args[@]}" "${packages[@]}"
+    exec "$CARGO_TARGET_DIR/debug/amatsukaze" "$@"
+fi
 case "${1:-}" in
     --check*|--help|-h|--ci|--verify-writer|--verify-models|--fit|--calibrate|--study|--evaluate|--stage-axiom|--viewer-check|--avatar-*) ;;
     *) packages+=(-p kamimusuhi-resident --bin kamimusuhi -p kamimusuhi-runtime --bin kamimusuhi-runtime) ;;
 esac
 cargo "${build_args[@]}" "${packages[@]}"
-exec "$CARGO_TARGET_DIR/debug/amatsukaze" "$@"
+exec "$CARGO_TARGET_DIR/debug/amatsukaze" --mac-native "$@"

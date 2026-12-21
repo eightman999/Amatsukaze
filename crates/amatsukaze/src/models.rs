@@ -18,6 +18,7 @@ pub struct Models {
     jev: Jev,
     pub home: PathBuf,
     pub coreml: bool,
+    pub portable: bool,
     startup: Value,
     vectors: BTreeMap<String, Value>,
     pub reranker: bool,
@@ -101,6 +102,31 @@ fn short(s: &str, n: usize) -> String {
 }
 
 impl Models {
+    pub fn portable(home: &Path, command: &mut Command, requested: &str) -> Result<Self> {
+        let akebono = Akebono::load(&home.join("models/akebono/tokenizer.model"))?;
+        let jev = Jev::load(&home.join("models/tokenizer/tokenizer.json"))?;
+        let started = Instant::now();
+        let (worker, ready) = Pipe::start(command, 180, 90)?;
+        let backend = ready["backend"].as_str().context("missing backend")?;
+        ensure!(
+            ready["reranker"] == true
+                && matches!(backend, "cpu" | "cuda")
+                && (requested == "auto" || requested == backend),
+            "requested inference backend unavailable"
+        );
+        eprintln!("推論先 {backend} / 検索 without_babelea");
+        Ok(Self {
+            worker,
+            akebono,
+            jev,
+            startup: json!({"models_ms":started.elapsed().as_millis(),"backend":backend,"device":ready["device"]}),
+            vectors: BTreeMap::new(),
+            coreml: false,
+            portable: true,
+            home: home.into(),
+            reranker: true,
+        })
+    }
     pub fn start(home: &Path, checkpoint: &Path, cpu: bool) -> Result<Self> {
         let start = Instant::now();
         let binary = Path::new(env!("OUT_DIR")).join("mio-models");
@@ -144,6 +170,7 @@ impl Models {
             jev,
             startup,
             vectors: BTreeMap::new(),
+            portable: false,
             coreml: ready["coreml"] == true,
             home: home.into(),
             reranker: ready["reranker"] == true,
@@ -283,7 +310,10 @@ impl Models {
         let r = self
             .worker
             .request(&json!({"op":"chat","ids":ids,"cpu":cpu}))?;
-        Ok((floats(&r, "scores", 8192)?, r["coreml"] == true))
+        Ok((
+            floats(&r, "scores", 8192)?,
+            r[if self.portable { "converted" } else { "coreml" }] == true,
+        ))
     }
     pub fn chat(&mut self, turns: &[&str]) -> Result<(String, Value)> {
         let mut ids = self.prompt(turns)?;
@@ -309,11 +339,11 @@ impl Models {
         }
         Ok((
             self.akebono.decode(&generated)?,
-            json!({"tokens":generated.len(),"coreml_steps":steps,"stop":stop}),
+            json!({"tokens":generated.len(),(if self.portable { "converted_steps" } else { "coreml_steps" }):steps,"stop":stop}),
         ))
     }
     pub fn verify(&mut self) -> Result<Value> {
-        ensure!(self.coreml, "Core ML model not loaded");
+        ensure!(self.coreml || self.portable, "converted model not loaded");
         let (mut count, mut matches, mut max_delta) = (0, 0, 0f32);
         let mut times = vec![];
         for text in [

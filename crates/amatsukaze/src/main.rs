@@ -26,6 +26,7 @@ mod examples;
 mod language;
 mod models;
 mod numbers;
+mod portable;
 mod process;
 mod provider;
 mod remote;
@@ -53,6 +54,7 @@ use std::{
 };
 
 const HELP: &str = "Amatsukaze  （通常起動はこのMac内のみ）
+  --portable [--help]         全 OS 共通の端末会話（先頭に指定）
   --open                      起動後に澪の画面を開く
   --temporary                 一時個体で起動し、終了時に片付ける
   --prepare                   Mac用モデルと2つのCLIの不足分だけを取得
@@ -275,6 +277,15 @@ fn main() -> Result<()> {
     let mut args = std::env::args().skip(1).peekable();
     if args.peek().map(String::as_str) == Some("--inspect-stdin") {
         return review::stdin_main();
+    }
+    // The CLI is identical on all hosts. The existing Mac launcher opts
+    // into the native resident explicitly, including for --prepare/--check.
+    match args.peek().map(String::as_str) {
+        Some("--mac-native") if cfg!(target_os = "macos") => {
+            args.next();
+        }
+        Some("--portable") => return portable::run(args.skip(1)),
+        _ => return portable::run(args),
     }
     let opt = parse(args)?;
     let mode = opt.mode.as_str();

@@ -200,16 +200,14 @@ fn build_tool(dest: &Path, project: &Value, binary: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn local(home: &Path, checkpoint: &Path, prepare: bool) -> Result<()> {
-    let source: Value = serde_json::from_str(SOURCES)?;
-    let models: BTreeMap<String, Model> = serde_json::from_str(LOCK)?;
-    ensure!(
-        source["minidora"]["sha256"] == hash(checkpoint)?,
-        "Minidora チェックポイントが異なります"
-    );
-    if prepare {
-        fs::create_dir_all(home)?;
-    }
+fn model_files(
+    home: &Path,
+    models: &BTreeMap<String, Model>,
+    prepare: bool,
+    reuse_local: bool,
+) -> Result<()> {
+    #[cfg(not(unix))]
+    let _ = reuse_local;
     for kind in ["akebono", "miidu", "tokenizer", "r0", "jev", "reranker"] {
         let root = if kind == "jev" {
             home.join("jev")
@@ -217,7 +215,7 @@ pub fn local(home: &Path, checkpoint: &Path, prepare: bool) -> Result<()> {
             home.join("models").join(kind)
         };
         #[cfg(unix)]
-        if prepare && matches!(kind, "jev" | "r0") {
+        if reuse_local && prepare && matches!(kind, "jev" | "r0") {
             let (package, prior) = if kind == "r0" {
                 (
                     "coreml/r0_mlp_s0.mlpackage",
@@ -240,6 +238,45 @@ pub fn local(home: &Path, checkpoint: &Path, prepare: bool) -> Result<()> {
         }
         populate(&root, &models[kind], kind, prepare)?;
     }
+    Ok(())
+}
+
+/// Fetch only the pinned public checkpoint, never write to a user-supplied path.
+pub fn prepare_minidora(home: &Path, expected: &str) -> Result<()> {
+    let models = home.join("models");
+    let dest = models.join("minidora.safetensors");
+    ensure!(
+        !models.is_symlink() && !dest.is_symlink(),
+        "リンク先への書き込みを拒否しました"
+    );
+    fs::create_dir_all(&models)?;
+    let tmp = NamedTempFile::new_in(&models)?;
+    download(
+        "https://huggingface.co/summerAIO/minidora/resolve/53404e26476550a0504575477e7c71235573183c/model.safetensors",
+        tmp.path(),
+    )?;
+    validate(tmp.path(), 16_363_808, expected)?;
+    tmp.persist_noclobber(dest)?;
+    Ok(())
+}
+
+pub fn prepare_portable(home: &Path) -> Result<()> {
+    fs::create_dir_all(home)?;
+    model_files(home, &serde_json::from_str(LOCK)?, true, false)?;
+    coreml::provision(home, false)
+}
+
+pub fn local(home: &Path, checkpoint: &Path, prepare: bool) -> Result<()> {
+    let source: Value = serde_json::from_str(SOURCES)?;
+    let models: BTreeMap<String, Model> = serde_json::from_str(LOCK)?;
+    ensure!(
+        source["minidora"]["sha256"] == hash(checkpoint)?,
+        "Minidora チェックポイントが異なります"
+    );
+    if prepare {
+        fs::create_dir_all(home)?;
+    }
+    model_files(home, &models, prepare, true)?;
     for (binary, name, version) in [
         ("babelea", "Babelea", "babelea 0.4.0"),
         ("lci", "adaptive-local-ci", "lci 1.1.0"),
