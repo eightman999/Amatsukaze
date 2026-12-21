@@ -228,8 +228,7 @@ install -m 600 "$MUGEN_DIR/LICENSE" "$home/bin/mugen-select.LICENSE"
 
 #### 推論サーバーの変更を伴う方式
 
-- Mugen の [llama.cpp 統合例](https://github.com/King-of-Jimoto/Mugen/blob/e88ec70d8a5c5989d103c4a04e2af66298f8d432/integrations/llamacpp/mugen_llama_cli.cpp)は同一プロセス内でデコード、KV の削除、位置の移動を操作する。現行のゲートウェイは Unix ソケットを介して `llama-server` を呼ぶ。KV の退避と復元にはサーバー側の統合と、Muse のツール呼び出し・セッション分離を含む再検証が必要になる。
-- [flex-wss-kit](https://github.com/Parumezatizu/flex-wss-kit/tree/4628c4a17221b8a72228964c7ee50954901a493e/patches/llama.cpp) は、失敗した解答を参照して次の生成を変える方式。テスト失敗後の再生成が候補になる。配布パッチの `git apply --check` は指定版 `0c93da0` で成功し、検証環境の `b13171`（`88405c1`）では `tools/server/server-context.cpp` で失敗した。今回は導入していない。検討を進める場合は隔離環境で、補助シーケンスの容量、重みを戻した後の出力、失敗履歴の分離、再試行込みの時間と成功率を測る。
+[隔離試験の手順と結果](native/README.md)に、llama.cpp b13171 での Mugen KV 退避・復元と flex-wss-kit の移植をまとめた。CPU で Muse の全52層の KV を元の位置に復元し、Qwen3 で失敗例を与えた再生成と通常設定への復帰を確認した。常設の `MIO_MUGEN_SELECTOR` が有効にするのは上記の履歴選択だけで、これらの試験機能はインストーラーや OpenCode の API に追加していない。
 
 ## Mac 側の接続
 
