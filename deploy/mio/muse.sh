@@ -8,5 +8,5 @@ export LD_LIBRARY_PATH="$libdir"
 echo '638bff03d01a73b9a6efb869f8044e629f42664e947d1fc41956cdc192d584fa  muse/muse.gguf' | sha256sum --check --quiet
 exec "$server" -m muse/muse.gguf --host "$RUNTIME_DIRECTORY/inference.sock" \
   --offline --no-webui --no-slots --no-warmup --jinja --log-disable \
-  -c 65536 -np 1 -ngl "${MIO_GPU_LAYERS:-30}" -t 5 -ub 256 \
-  -fa on -ctk q8_0 -ctv q8_0 --cache-ram 0 --no-context-shift
+  -c 65536 -np 1 -ngl "${MIO_GPU_LAYERS:-30}" -t 5 -tb 6 -ub 256 \
+  -fa on -ctk q8_0 -ctv q8_0 --swa-full --cache-ram "${MIO_CACHE_MIB:-4096}" --no-context-shift

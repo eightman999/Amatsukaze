@@ -125,6 +125,29 @@ fn current_statements(records: &mut Vec<EvidenceRecord>) {
     records.retain(|_| active.next().unwrap_or(false));
 }
 
+/// Project only the operator's own text-chat statements from a short read
+/// snapshot. Keep withdrawals in chronological order until after the lineage
+/// filter. Return the latest input separately for write-receipt verification.
+pub fn operator_statements(
+    store: &SqliteStore,
+    individual: IndividualId,
+    subject: &str,
+) -> Result<(Vec<EvidenceRecord>, Option<EvidenceRecord>), RuntimeError> {
+    use kamimusuhi_core::{evidence::RetentionClass, mutation::OriginClass};
+    let source = format!("text-chat:{subject}");
+    let mut rows = store.recent_conversation(individual, &source, 128)?;
+    rows.retain(|r| {
+        r.kind == EvidenceKind::UserUtterance
+            && r.origin_class == OriginClass::Reported
+            && r.retention_class == RetentionClass::Standard
+            && r.payload.get("text").is_some_and(Value::is_string)
+    });
+    c0::FactCache::new().retain_uncorrected_rooted(store, &mut rows)?;
+    let latest = rows.last().cloned();
+    current_statements(&mut rows);
+    Ok((rows, latest))
+}
+
 impl RecallPool {
     /// Read the existing lexical baseline and a bounded, identically scoped
     /// pool. The additional records need no lexical overlap, so a paraphrase
@@ -1295,6 +1318,33 @@ mod tests {
             })
             .unwrap();
         evidence_id
+    }
+
+    #[test]
+    fn operator_snapshot_scopes_and_resolves_before_ranking() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = Runtime::init(
+            dir.path(),
+            RuntimeOptions::deterministic(112),
+            ResourceImplementation::FakeA,
+        )
+        .unwrap();
+        let load = |subject| {
+            let snapshot =
+                SqliteStore::open_read_snapshot(&dir.path().join("kamimusuhi.sqlite")).unwrap();
+            operator_statements(&snapshot, runtime.individual_id(), subject).unwrap()
+        };
+        append_source_evidence(&runtime, "好きな色は青");
+        let new = append_source_evidence(&runtime, "訂正、好きな色は緑");
+        append_source_evidence(&runtime, "好きな色は何だっけ？");
+        let (rows, _) = load(DEDUP_SUBJECT);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].evidence_id, new);
+        assert_eq!(load("bob"), (vec![], None));
+        let revoked = append_source_evidence(&runtime, "好きな色は撤回");
+        let (rows, last) = load(DEDUP_SUBJECT);
+        assert!(rows.is_empty());
+        assert_eq!(last.unwrap().evidence_id, revoked);
     }
 
     #[test]

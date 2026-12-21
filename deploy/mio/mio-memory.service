@@ -1,5 +1,5 @@
 [Unit]
-Description=Amatsukaze existing individual (explicit memory requests only)
+Description=Amatsukaze existing individual (verified memory writeback)
 After=mio-muse.service
 StartLimitIntervalSec=300
 StartLimitBurst=3
