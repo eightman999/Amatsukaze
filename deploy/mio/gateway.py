@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer
+import code_tasks
 import edit_tools
 import read_tools
 import multi_tools
@@ -166,7 +167,7 @@ _SKILL_INTRO = ("Skills provide specialized instructions and workflows for speci
                 "Use the skill tool to load a skill when a task matches its description.\n")
 
 
-def without_skill_catalog(prefix):
+def skill_catalog(prefix):
     """Recognize only OpenCode's discovery list before any project instructions."""
     if prefix.count("<available_skills>") != 1 or prefix.count("</available_skills>") != 1:
         return None
@@ -176,7 +177,14 @@ def without_skill_catalog(prefix):
     before = prefix[:catalog.start()]
     if _SKILL_INTRO not in before or "Instructions from:" in before:
         return None
-    return before + prefix[catalog.end():]
+    return catalog
+
+
+def without_skill_catalog(prefix):
+    catalog = skill_catalog(prefix)
+    if catalog:
+        return prefix[:catalog.start()] + prefix[catalog.end():]
+    return None
 
 
 def stable_prefix(body, turn):
@@ -569,7 +577,7 @@ class Handler(BaseHTTPRequestHandler):
             retry = Local("localhost", timeout=120)
             retry.path = self.server.upstream
             try:
-                if turn.outputs or (split_prefix and fast and body.get("tools")):
+                if turn.outputs or (split_prefix and (fast or implementation) and body.get("tools")):
                     # Only the template sees the definitions. The completion
                     # endpoint can return text only, never another invocation.
                     template = (multi_tools.answer_input(body, repair=True) if turn.outputs else
@@ -641,6 +649,7 @@ class Handler(BaseHTTPRequestHandler):
                        else "Muse に送信")
             fast = raw = None
             finished = False
+            implementation = False
             if turn:
                 if self.server.quick_tools:
                     raw, finished = quick_request(req, body, turn, self.server, wait, progress,
@@ -653,6 +662,21 @@ class Handler(BaseHTTPRequestHandler):
                         if turn.outputs:
                             raise
                         progress("通常の生成経路に切り替え")
+            if (turn and split_prefix and self.server.code_tasks and self.server.edit_tools
+                    and raw is None and fast is None and not finished):
+                catalog = skill_catalog(body["messages"][0]["content"])
+                if catalog:
+                    compact = code_tasks.prepare(req, body, turn, catalog)
+                    if compact is not None:
+                        implementation = True
+                        body = compact
+                        progress("実装用にスキル一覧を短縮")
+                        candidate = code_tasks.initial_read(body)
+                        if candidate:
+                            progress("Muse が対象ファイルの読み取りを確認中")
+                            raw = select_tool(self.server.upstream, body, candidate, wait, progress)
+                            if raw:
+                                progress("読み取り要求を高速生成")
             selected = raw is not None
             if not selected:
                 client.request("POST", "/completion" if fast else CHAT, dump(fast or body),
@@ -706,6 +730,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     answers = False
     edit_tools = False
     compact_edits = False
+    code_tasks = False
     multi_tools = False
     stable_prefix = False
     quick_tools = False
@@ -742,6 +767,7 @@ def main():
         server.quick_tools = os.environ.get("MIO_QUICK_TOOLS") == "1"
         server.edit_tools = os.environ.get("MIO_EDIT_TOOLS") == "1"
         server.compact_edits = os.environ.get("MIO_COMPACT_EDITS", "1") == "1"
+        server.code_tasks = os.environ.get("MIO_CODE_TASKS", "1") == "1"
         server.multi_tools = os.environ.get("MIO_MULTI_TOOLS") == "1"
         server.mekiki = os.environ.get("MIO_MEKIKI") == "1"
         require(not server.quick_tools or server.answers)
