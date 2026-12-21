@@ -291,6 +291,12 @@ def reviewed_answer(team, turn, body, result, repeat, notify):
         choice["message"]["content"] = ""
         return "tool"
     for attempt in range(2):
+        # Restore request order only for an exact permutation of bare IDs.
+        # All reviewers must see the very same text the client receives.
+        if len(turn.expected_ids) > 1:
+            values = choice["message"]["content"].split()
+            if tuple(values) != turn.expected_ids and sorted(values) == sorted(turn.expected_ids):
+                choice["message"]["content"] = "\n".join(turn.expected_ids)
         notify("回答審査 · Kamimusuhi が根拠を照合、MiniDora が比較、Muse が再判定")
         decision, value = answer.decide(team, turn, choice["message"]["content"])
         if turn.proof:

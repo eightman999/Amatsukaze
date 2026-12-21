@@ -205,7 +205,10 @@ def ordered_ids(body, outputs):
     for output in outputs:
         # Ignore metadata such as absolute paths and OpenCode's line counts.
         match = re.search(r"<content>(.*?)</content>", output, re.S)
-        text = match[1] if match else output
+        # OpenCode 2.6 also emits a plain "Read file ..., lines 1-1"
+        # header. Strip only its first line, never IDs in the file itself.
+        text = match[1] if match else re.sub(
+            r"\ARead file [^\r\n]+, lines [0-9]+-[0-9]+\r?\n(?=[0-9]+:)", "", output, count=1)
         tokens = re.findall(r"(?<![A-Za-z0-9_-])[A-Za-z][A-Za-z0-9_-]{3,63}(?![A-Za-z0-9_-])", text)
         ids = [s for s in tokens if any(c.isdigit() for c in s)]
         if len(ids) != 1:
