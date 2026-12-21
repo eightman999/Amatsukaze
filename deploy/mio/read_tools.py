@@ -1,4 +1,4 @@
-"""Bounded proposals for OpenCode's read-only tools. No file or process access."""
+"""Bounded OpenCode read proposals and shared schema validation. No file or process access."""
 import json
 import re
 import uuid
@@ -64,9 +64,11 @@ def supported(body, proposal):
             return False
         required = schema.get("required")
         props = schema.get("properties")
+        fields = {"read": {"path"}, "glob": {"pattern"}, "grep": {"pattern"}, "execute": {"code"},
+                  "edit": {"path", "oldString", "newString"}, "shell": {"command"}}
         if (not isinstance(props, dict) or not isinstance(required, list)
                 or any(not isinstance(k, str) or k not in proposal.arguments for k in required)
-                or {"read":"path", "glob":"pattern", "grep":"pattern", "execute":"code"}[proposal.name] not in required):
+                or proposal.name not in fields or not fields[proposal.name].issubset(required)):
             return False
         for k, value in proposal.arguments.items():
             field = props.get(k)

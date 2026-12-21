@@ -5,6 +5,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import edit_tools
 import evidence
 from deliberation import assignment, personal_question, tool_task
 
@@ -60,6 +61,7 @@ class Turn:
     outputs: tuple[str, ...] = ()
     incomplete: bool = False
     expected_ids: tuple[str, ...] = ()
+    task: edit_tools.Report | None = None
 
     def select(self, row):
         self.record = row
@@ -137,6 +139,13 @@ def decide(team, turn, draft):
     vote = team.vote(ballot(turn, draft, other, report, first))
     if type(vote) is not int or vote not in (0, 1):
         raise ValueError("invalid answer vote")
+    if turn.task is not None:
+        if not turn.task.verified:
+            return "abstain", turn.task.text
+        if (turn.task.text != draft or turn.proof != "checked" or report["reason"] != "NONE"
+                or (vote and first == 1)):
+            return "abstain", edit_tools.STOP.text
+        return "task", draft
     if turn.incomplete:
         return "abstain", INCOMPLETE
     if turn.mekiki is not None:

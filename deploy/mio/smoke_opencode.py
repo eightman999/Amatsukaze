@@ -121,6 +121,44 @@ def test_multi(directory):
     print(f"PASS glob to read with evidence ({seconds:.2f}s)", flush=True)
 
 
+def test_edit(directory):
+    """Edit throwaway source, re-read it and verify a real test's pass/fail status."""
+    source = directory / "calc.py"
+    test = directory / "test_calc.py"
+    before = "def advance(value):\n    return value - 1\n"
+    for expected in (True, False):
+        marker = "PROBE" + secrets.token_hex(4).upper()
+        number = 100 + secrets.randbelow(900)
+        # Both runs request the same valid edit. The second test deliberately fails.
+        target = number + (1 if expected else 2)
+        source.write_text(before, encoding="utf-8")
+        case = (f"from calc import advance\nimport unittest\nclass Check(unittest.TestCase):\n"
+                f"    def test_value(self):\n        print('{marker}')\n"
+                f"        self.assertEqual(advance({number}), {target})\n")
+        test.write_text(case, encoding="utf-8")
+        calls, answer, seconds = run(directory,
+            "calc.py を読んで、`return value - 1` を `return value + 1` に置換し、"
+            "`python3 -m unittest -q` を実行して、テスト結果を簡潔に報告してください。", quick_calls=4)
+        if [c["tool"] for c in calls] != ["read", "edit", "read", "shell"]:
+            raise RuntimeError("Expected separate read, edit, read-back and test")
+        out = calls[-1]["state"]["output"]
+        # OpenCode 2.6 appends "Exit code" only to model-facing messages.
+        # The client records the process exit code separately from stdout.
+        status = calls[-1]["state"]["metadata"]["metadata"]["exit"]
+        if (type(status) is not int or calls[-1]["state"]["input"] != {"command":"python3 -m unittest -q"}
+                or source.read_text(encoding="utf-8") != before.replace("- 1", "+ 1")
+                or test.read_text(encoding="utf-8") != case or marker not in out
+                or "return value + 1" not in calls[2]["state"]["output"]):
+            raise RuntimeError("Edit, read-back or execution did not match the fixture")
+        if expected:
+            if status != 0 or "OK" not in out or "成功" not in answer or "失敗" in answer:
+                raise RuntimeError("Missing verified test success")
+        elif (status != 1 or "FAILED (failures=1)" not in out or "失敗" not in answer
+              or "終了コード 1" not in answer or "成功" in answer):
+            raise RuntimeError("Test failure was not reported")
+        print(f"PASS edit and {'passing' if expected else 'failing'} check ({seconds:.2f}s)", flush=True)
+
+
 def test_mekiki():
     calls, answer, seconds = run(Path.home(), "Mekikiで公開パッケージ crates:serde を検証してください。",
                                  quick_calls=2)
@@ -142,6 +180,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick-tools", action="store_true", help="Check read, grep and glob with evidence")
     parser.add_argument("--multi-tools", action="store_true", help="Check multiple reads and a glob follow-up")
+    parser.add_argument("--edit-tools", action="store_true", help="Edit and test temporary Python files")
     parser.add_argument("--mekiki", action="store_true", help="Request live verification of public crates:serde")
     options = parser.parse_args()
     if options.quick_tools:
@@ -150,9 +189,12 @@ if __name__ == "__main__":
     if options.multi_tools:
         with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-multi-") as folder:
             test_multi(Path(folder))
+    if options.edit_tools:
+        with tempfile.TemporaryDirectory(dir=Path.home(), prefix="mio-edit-") as folder:
+            test_edit(Path(folder))
     if options.mekiki:
         test_mekiki()
-    if not (options.quick_tools or options.multi_tools or options.mekiki):
+    if not (options.quick_tools or options.multi_tools or options.edit_tools or options.mekiki):
         with tempfile.TemporaryDirectory() as folder:
             test_read(Path(folder))
             test_swarm(Path(folder))
