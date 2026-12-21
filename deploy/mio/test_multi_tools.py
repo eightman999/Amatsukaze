@@ -239,3 +239,36 @@ class Gateway(unittest.TestCase):
             turn, _, ready = self.invoke(req)
             self.assertTrue(ready)
             self.assertEqual(turn.expected_ids, ())
+
+    @patch("answer.assess", return_value=dict(reason="NONE", overlap=80))
+    @patch("answer.evidence.verify", return_value="checked")
+    def test_plain_opencode_headers_and_glob_order_before_review(self, verify, assess):
+        req = request(CHAIN)
+        paths = [f"/src/report-{n}.txt" for n in (2, 1, 0)]
+        listing = "\n".join(paths)
+        extend(req, [listing])
+        ids = ("ABC123","DEF456","GHI789")
+        outputs = [f"Read file {path}, lines 1-1\r\n1: {code}" for path, code in zip(paths, ids)]
+        extend(req, outputs)
+        req["messages"][-3:] = req["messages"][-3:][::-1]
+        turn, _, ready = self.invoke(req)
+        self.assertTrue(ready)
+        self.assertEqual(turn.expected_ids, ids)
+        result = response("GHI789\nDEF456\nABC123")
+        repeat = MagicMock()
+        decision = gateway.reviewed_answer(self.server, turn, req, result, repeat, lambda _: None)
+        self.assertEqual(decision, "keep")
+        expected = "\n".join(ids)
+        self.assertEqual(result["choices"][0]["message"]["content"], expected)
+        self.assertEqual(assess.call_args.args[-1], expected)
+        self.assertEqual(verify.call_args.args[1:], (expected, (listing, *outputs)))
+        self.assertEqual(self.server.rank.call_args.args[1][0], expected)
+        repeat.assert_not_called()
+
+    def test_reordering_never_synthesizes_ids_or_removes_prose(self):
+        turn = answer.Turn(PAIR, expected_ids=("ABC123","DEF456"))
+        with patch("answer.decide", return_value=("keep","")) as decide:
+            for draft in ("DEF456", "DEF456 DEF456", "DEF456 ABC123 extra", "ABC1234 DEF456"):
+                result = response(draft)
+                gateway.reviewed_answer(self.server, turn, request(PAIR), result, None, lambda _: None)
+                self.assertEqual(decide.call_args.args[-1], draft)
