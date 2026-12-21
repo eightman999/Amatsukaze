@@ -2983,6 +2983,36 @@ mod tests {
     }
 
     #[test]
+    fn only_explicit_boolean_false_or_an_omitted_flag_can_use_a_public_tier() {
+        let (mut s, _dir) = shared();
+        let mut public = s.config.tiers[2].clone();
+        public.name = "public".into();
+        public.billing = Some(crate::config::TierBilling::FreeTier);
+        public.privacy_ok_for_private_memory = Some(false);
+        s.config.tiers = vec![public];
+        s.config.routing.private_by_default = false;
+        for model in ["auto", "public", "public/other"] {
+            let mut request = test_request(model);
+            assert!(plan(&s, &request).is_ok(), "omitted flag on {model}");
+            for flag in [
+                json!(true),
+                json!("false"),
+                Value::Null,
+                json!(0),
+                json!([]),
+                json!({}),
+            ] {
+                request.body["kamimusuhi_private"] = flag;
+                assert!(plan(&s, &request).is_err(), "malformed flag on {model}");
+            }
+            request.body["kamimusuhi_private"] = json!(false);
+            assert!(plan(&s, &request).is_ok());
+            request.body["kamimusuhi_zdr_required"] = json!(true);
+            assert!(plan(&s, &request).is_err());
+        }
+    }
+
+    #[test]
     fn privacy_floor_prevents_dispatch_to_a_public_only_fixture() {
         let (mut s, _dir) = shared();
         let public_only = FixtureServer::always(FixtureResponse::ok("public response")).unwrap();
@@ -3007,16 +3037,17 @@ mod tests {
         s.config.routing.private_by_default = false;
         for model in models {
             let mut request = test_request(model);
-            assert!(plan(&s, &request).is_ok(), "omitted flag on {model}");
             for flag in [json!(true), json!("false"), Value::Null, json!(0)] {
                 request.body["kamimusuhi_private"] = flag;
-                assert!(plan(&s, &request).is_err());
-                assert_ne!(route(&s, &request).status, 200);
+                let denied = route(&s, &request);
+                assert!(denied.attempts.is_empty());
+                assert_ne!(denied.status, 200);
             }
             request.body["kamimusuhi_private"] = json!(false);
             request.body["kamimusuhi_zdr_required"] = json!(true);
-            assert!(plan(&s, &request).is_err());
-            assert_ne!(route(&s, &request).status, 200);
+            let denied = route(&s, &request);
+            assert!(denied.attempts.is_empty());
+            assert_ne!(denied.status, 200);
         }
         assert_eq!(public_only.request_count(), 0);
 
