@@ -1129,6 +1129,8 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
               and answer.draft_agrees_with_top_index(choice["message"]["content"], turn.expected_top_index)):
             # Grounded 1-line normalization BEFORE full answer.decide review (never overwrites wrong values or bypasses review).
             choice["message"]["content"] = turn.expected_top_index
+        if choice["finish_reason"] == "stop":
+            choice["message"]["content"] = answer.japanese_wording(turn, choice["message"]["content"])
         notify("回答審査 · Kamimusuhi が根拠を照合、MiniDora が比較、Muse が再判定")
         decision, value = answer.decide(team, turn, choice["message"]["content"])
         if decision not in ("keep", "reference", "task", "oss", "abstain", "retry"):
@@ -1171,6 +1173,9 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
                       "根拠が不十分・曖昧・未取得の場合は推測せず未確認と答えてください。")
         elif value == "LANGUAGE":
             reason = "不自然な英単語を混ぜず、日本語の自然な文章で答えてください。"
+        elif value == "FLUENCY":
+            reason = ("意味・数値・比較の向きを保ち、自然な日本語に書き直してください。"
+                      "助詞と語の重複を見直し、言い切った文を読点だけでつながないでください。")
         elif value == "SENTENCES":
             reason = "依頼の文数を厳守し、前置きや箇条書きを付けず、各文を句点で終えてください。"
         elif value == "PRECISION":

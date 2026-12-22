@@ -90,6 +90,50 @@ class Decisions(unittest.TestCase):
         self.assertEqual(self.apply(response("こんにちは。どうも。")), "abstain")
         self.repeat.assert_called_once()
 
+    def test_japanese_wording_is_checked_before_display_on_both_attempts(self):
+        self.turn = Turn("所要時間を説明して。")
+        original = "移動の所需時間は30分です。"
+        expected = "移動の所要時間は30分です。"
+        result = response(original)
+        self.assertEqual(self.apply(result), "keep")
+        self.assertEqual(result["choices"][0]["message"]["content"], expected)
+        self.assertEqual(self.assess.call_args.args[-1], expected)
+        self.assertEqual(self.team.rank.call_args.args[-1][0], expected)
+        self.assertEqual(answer.japanese_wording(self.turn, "総所需時間と費用は？"), "総所要時間と費用は？")
+        self.assertEqual(answer.japanese_wording(self.turn, "「所需時間は？」と聞くと、所需時間は30分です。"),
+                         "「所需時間は？」と聞くと、所要時間は30分です。")
+        self.assertIn(expected, self.team.vote.call_args.args[0]["prompt"])
+        self.repeat.assert_not_called()
+        result = response("時間は同じです、そして変わります。")
+        self.repeat.return_value = response(original)
+        self.assertEqual(self.apply(result), "revised-keep")
+        self.assertEqual(self.assess.call_args.args[-1], expected)
+        self.assertEqual(result["choices"][0]["message"]["content"], expected)
+        self.assertNotIn("そして変わります", str(self.repeat.call_args))
+        self.assertNotIn("tools", self.repeat.call_args.args[0])
+
+    def test_japanese_prose_review_separates_grammar_from_factual_answers(self):
+        q = Turn("理由を一文で言い直して。")
+        for draft in ("必要です、そして次に進みます。", "先に着く、着く所需時間は短い。",
+                      "先に着きます、所要時間は短いです。",
+                      "粒子は光の波長にはるかに小さい。", "値は大きい、そのように変化します。"):
+            with self.subTest(draft=draft):
+                self.assertEqual(answer.prose_issue(q, draft), "FLUENCY")
+        for draft in ("美しく、そして速く動くからです。", "「青です、そして」は不自然です。",
+                      "最短距離は1.5 kmなので、歩くと約20分です。", "短い、という指摘は正しいです。"):
+            self.assertIsNone(answer.prose_issue(q, draft))
+
+    def test_preserve_quoted_terms_and_non_chat_data(self):
+        for turn in (Turn("旅の時間は？", "recall", ROW), Turn("時間は？", tool="result"),
+                     Turn("原文のまま返して"), Turn("所需時間の読みは？"), Turn("中国語に訳して"),
+                     Turn("誤用の例を一文で作って。"), Turn("例文を挙げて。"),
+                     Turn("時間は？", expected_ids=("a", "b")), Turn("Explain the time")):
+            self.assertEqual(answer.japanese_wording(turn, "所需時間は5分です。"), "所需時間は5分です。")
+        for value in ("「所需時間は5分です」", "例は\x60所需時間\x60です。", "所需時間.csv",
+                      "‘所需時間は5分’と書いてある。", "「所需時間は5分です。", "@所需時間は5分です。",
+                      "name_所需時間はそのままです。", "https://example.org/所需時間です"):
+            self.assertEqual(answer.japanese_wording(Turn("時間は？"), value), value)
+
     def test_comparison_rechecks_prior_claim_without_using_it_as_evidence(self):
         self.turn = Turn("どちらが大きい？誤りがあれば一文で訂正して。")
         prior = "Aの方が大きい。" + "あ" * 700
@@ -161,6 +205,9 @@ class Decisions(unittest.TestCase):
             params = {"n_predict": limit}
             answer.constrain_rewrite(Turn(question, previous_reply="a"), params)
             self.assertIn("ため", params["grammar"])
+            self.assertNotIn('"、"', params["grammar"])
+            self.assertNotIn('"ほど"', params["grammar"])
+            self.assertIn('"ので"', params["grammar"])
             self.assertEqual(params["n_predict"], min(limit, 384))
         for params in ({}, {"n_predict": -1}):
             answer.constrain_rewrite(Turn(question, previous_reply="a"), params)
