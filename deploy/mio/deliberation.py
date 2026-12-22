@@ -199,6 +199,8 @@ class Deliberation:
         # A specific user withdrawal takes precedence over a model's vote.
         if writing and (choice == 1 or note.endswith("は撤回")):
             status = self.commit(query, note, state)
+            if turn is not None:
+                turn.memory_result = status
             notify("Kamimusuhi · " + status)
             return "この発言の記憶処理結果は「" + status + "」。この結果と矛盾しないよう返答する。", "write"
         if writing or _REQUEST.search(query) or (re.match(_CORRECT, query) and note):

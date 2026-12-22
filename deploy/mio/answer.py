@@ -68,6 +68,7 @@ _CONCRETE_VALUE_SENT_RE = re.compile(
 )
 _STRICT_SHORT_JP = re.compile(
     r"(?:(?:だけ|のみ)(?:で|を)?(?:答えて|返して|出力して|表示して|書いて|にして|回答して)"
+    r"|番号(?:だけ|のみ)を?半角数字(?:1文字)?で(?:答えて|返して)"
     r"|(?:回答|答え)は[^。！？\n]{1,40}(?:だけ|のみ)(?:にして|で|として)?"
     r"|(?:一言|一語|番号|数字|値|識別子|ファイル名|名前|ID)(?:だけ|のみ)(?:で|を)?(?:答えて|返して|出力して|表示して))",
     re.I,
@@ -281,6 +282,11 @@ def strict_short_answer_requested(question: str) -> bool:
     return bool(_STRICT_SHORT_JP.search(question) or _STRICT_SHORT_EN.search(question))
 
 
+def minidora_index_request(question):
+    return ("minidora_rank" in question and _TOP_INDEX_REQ_RE.search(question) is not None
+            and strict_short_answer_requested(question))
+
+
 def is_unconfirmed_report(draft: str) -> bool:
     if not draft:
         return False
@@ -455,6 +461,8 @@ class Turn:
     tool_kind: str | None = None
     expected_top_index: str | None = None
     tool_ambiguous: bool = False
+    rank_confirmed: bool = False
+    memory_result: str | None = None
 
     def select(self, row):
         self.record = row
@@ -589,6 +597,11 @@ def decide(team, turn, draft):
         if turn.record not in live:
             return "abstain", "記憶が更新されたため、もう一度確認してください。"
     conflict = report["reason"] != "NONE"
+    if turn.rank_confirmed and turn.tool_kind == "tool_result" and draft == turn.expected_top_index:
+        # A vote on prose similarity cannot change the first element of a checked permutation.
+        if conflict or turn.tool_ambiguous:
+            return "abstain", "順位の照合に失敗しました。"
+        return "task", draft
     if turn.record and personal_question(turn.question) and (
             conflict or vote or (first == 1 and "だけ" in turn.question)):
         return "reference", other

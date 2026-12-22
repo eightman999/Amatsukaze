@@ -229,6 +229,106 @@ class Prefix(unittest.TestCase):
             self.assertEqual(split["tools"], [TOOL])
 
 
+class RankAndText(unittest.TestCase):
+    question = "mio-swarmのminidora_rankでqueryは「記憶の検索」、candidatesは「予定」「記憶の検索」「箱の色」。indicesの先頭番号だけ答えてください。"
+    query = "記憶の検索"
+    candidates = ["予定", "記憶の検索", "箱の色"]
+    code = ('const res = await tools["mio-swarm"].minidora_rank({\n'
+            '  query: "記憶の検索", candidates: ["予定", "記憶の検索", "箱の色"],\n});\nreturn res;')
+
+    def messages(self, code=None, order=(1, 0, 2)):
+        fn = dict(name="execute", arguments=json.dumps({"code": code or self.code}))
+        return [dict(role="user", content=self.question),
+                dict(role="assistant", content="", tool_calls=[dict(CALL, function=fn)]),
+                dict(role="tool", tool_call_id=CALL["id"], content=json.dumps({"indices": order}))]
+
+    def match(self, messages, receipts=None):
+        if receipts is None:
+            receipts = gateway.RankReceipts()
+            receipts.record(self.query, self.candidates, [1, 0, 2])
+        turn = Turn(self.question, tool=messages[-1]["content"], tool_kind="tool_result", expected_top_index="1")
+        return receipts.matches(turn, messages)
+
+    def test_receipt_is_required_scoped_and_single_use(self):
+        q = self.question.replace("だけ答えて", "だけを半角数字1文字で答えて")
+        self.assertTrue(gateway.answer.minidora_index_request(q))
+        self.assertEqual(gateway.answer.extract_verified_top_index(
+            q, self.messages()[-1]["content"], "tool_result"), ("1", "verified"))
+        receipts = gateway.RankReceipts()
+        self.assertFalse(self.match(self.messages(), receipts))
+        receipts.record("別件", self.candidates, [1, 0, 2])
+        self.assertFalse(self.match(self.messages(), receipts))
+        receipts.record(self.query, self.candidates, [1, 0, 2])
+        self.assertTrue(self.match(self.messages(), receipts))
+        self.assertFalse(self.match(self.messages(), receipts))
+        with patch("gateway.time.monotonic", return_value=10):
+            receipts.record(self.query, self.candidates, [1, 0, 2])
+        with patch("gateway.time.monotonic", return_value=131):
+            self.assertFalse(self.match(self.messages(), receipts))
+
+    def test_wrong_call_partial_output_and_unrelated_results_are_rejected(self):
+        self.question = "「検証」 " + self.question + "例は「0」です。"
+        self.assertTrue(self.match(self.messages()))
+        malformed = self.messages()
+        malformed[-2]["tool_calls"][0]["function"]["arguments"] = "{"
+        self.assertFalse(self.match(malformed))
+        for code in (self.code.replace("mio-swarm", "other"), self.code.replace("箱の色", "別件"),
+                     self.code.replace("return res", "return other"), "// " + self.code,
+                     self.code + " extra();"):
+            self.assertFalse(self.match(self.messages(code)))
+        for order in ([1, 2, 0], [1, 1, 0], [1, False, 2], [1, 0], [1, 2, 3]):
+            self.assertFalse(self.match(self.messages(order=order)))
+        messages = self.messages()
+        messages[-1]["tool_call_id"] = "other"
+        self.assertFalse(self.match(messages))
+        messages = self.messages()
+        messages[-1]["content"] = '{"indices":[1,0,2],"tied":true}'
+        self.assertFalse(self.match(messages))
+        messages = self.messages()
+        messages[-2]["tool_calls"].append(CALL)
+        self.assertFalse(self.match(messages))
+        direct = self.messages()
+        direct[-2]["tool_calls"][0]["function"] = dict(
+            name="mio-swarm_minidora_rank", arguments=json.dumps(dict(query=self.query, candidates=self.candidates)))
+        self.assertTrue(self.match(direct))
+
+    def test_only_confirmed_rank_survives_a_soft_vote(self):
+        team = MagicMock()
+        team.rank.return_value = [1, 0]
+        team.vote.return_value = 1
+        turn = Turn(self.question, tool_kind="tool_result", expected_top_index="1", rank_confirmed=True)
+        with patch("answer.assess", return_value=dict(reason="NONE", overlap=0)) as check:
+            self.assertEqual(gateway.answer.decide(team, turn, "1"), ("task", "1"))
+            check.assert_called_once()
+            team.vote.assert_called_once()
+            self.assertNotEqual(gateway.answer.decide(team, turn, "2")[0], "task")
+            check.return_value["reason"] = "GROUNDING"
+            self.assertEqual(gateway.answer.decide(team, turn, "1")[0], "abstain")
+        turn.rank_confirmed = False
+        choice = {"message": {"content": "1"}}
+        gateway.final_reply(choice, turn)
+        self.assertNotIn("1", choice["message"]["content"])
+
+    def test_markup_cannot_become_text_or_a_tool(self):
+        for bad in ("<tool_call>\n<function=execute>...</function>\n</tool_call>",
+                    "prefix <TOOL_CALL>", "<function=search>", "<parameter=query>"):
+            for turn, expected in [(None, "保留"), (Turn("Q", mode="missing"), "記録がありません"),
+                                   (Turn("Q", mode="write", memory_result="参照対象から除外"), "外しました")]:
+                choice = {"message": {"content": bad}, "finish_reason": "length"}
+                gateway.final_reply(choice, turn)
+                self.assertIn(expected, choice["message"]["content"])
+                self.assertNotIn("<", choice["message"]["content"])
+                self.assertNotIn("tool_calls", choice["message"])
+                self.assertEqual(choice["finish_reason"], "stop")
+        choice = {"message": {"tool_calls": [CALL], "content": "<tool_call>"}, "finish_reason": "tool_calls"}
+        gateway.final_reply(choice, None)
+        self.assertEqual(choice["message"], {"tool_calls": [CALL], "content": ""})
+        choice = {"message": {"content": "Use dict[str, int] and <p>."}}
+        gateway.final_reply(choice, None)
+        self.assertEqual(choice["message"]["content"], "Use dict[str, int] and <p>.")
+
+
+
 class HTTP(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -576,6 +676,32 @@ class HTTP(unittest.TestCase):
             events = self.live_stream(frames, done)
             self.assertIn("error", events[-1])
             self.assertNotIn("tool_calls", json.dumps(events))
+
+    def test_confirmed_rank_response_uses_original_order_and_full_review(self):
+        fixture = RankAndText()
+        self.server.rank = lambda query, candidates: [1, 0, 2]
+        self.server.answers = True
+        team = self.server.review = MagicMock()
+        team.rank.return_value = [1, 0]
+        team.vote.return_value = 1
+        data = {"query": fixture.query, "candidates": fixture.candidates}
+        self.assertEqual(self.call(gateway.RANK, data), (200, {"indices": [1, 0, 2]}))
+        conn = gateway.Local("localhost", timeout=2)
+        conn.path = self.path
+        self.addCleanup(conn.close)
+        req = dict(REQUEST, messages=fixture.messages(), stream=True)
+        with patch("answer.assess", return_value=dict(reason="NONE", overlap=0)) as assess:
+            conn.request("POST", gateway.CHAT, gateway.dump(req),
+                         {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
+            res = conn.getresponse()
+            self.assertEqual(res.status, 200)
+            payload = res.read()
+        self.assertIn(b'"content":"1"', payload)
+        self.assertTrue(payload.endswith(b"data: [DONE]\n\n"))
+        assess.assert_called_once()
+        team.rank.assert_called_once()
+        team.vote.assert_called_once()
+
 
     def test_direct_memory_excludes_inference_options(self):
         self.server.subject = "fixture"

@@ -152,7 +152,13 @@ class Cooperation(unittest.TestCase):
     def test_withdrawal_wins_over_vote_no_physical_delete(self):
         old = dict(STATE, existing=True, revision="e1")
         self.d.snapshot.side_effect = [old, old, dict(STATE, receipt="t1")]
-        self.assertIn("参照対象から除外", self.run_turn("好きな色を忘れて")[0])
+        turn = gateway.answer.Turn("好きな色を忘れて")
+        _, turn.mode = self.d.review(turn.question, self.progress.append, turn=turn)
+        self.assertEqual(turn.mode, "write")
+        self.assertEqual(turn.memory_result, "参照対象から除外")
+        choice = {"message": {"content": "<tool_call>example</tool_call>"}}
+        gateway.final_reply(choice, turn)
+        self.assertIn("外しました", choice["message"]["content"])
         self.d.write.assert_called_once_with("好きな色は撤回")
 
     def test_write_wire_has_only_subject_and_checked_input(self):
