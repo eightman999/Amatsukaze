@@ -26,6 +26,10 @@ struct Tier {
     healthy: Option<bool>,
     completion: String,
     historical: bool,
+    attempts: u64,
+    successes: u64,
+    median_ms: Option<u64>,
+    reference_microusd: Option<u64>,
     capacity_on_dispatch: bool,
     billing: String,
     in_flight: Option<u64>,
@@ -51,6 +55,37 @@ pub struct Snapshot {
     fast_chars: usize,
     #[serde(skip)]
     small_chars: usize,
+}
+
+// Reference cost in micro-USD for 1,000 input + 500 output tokens, not
+// a charge. See deploy/mio/pricing.md for tariffs and the JPY scenario.
+fn reference_cost(name: &str, model: &str, billing: &str) -> Option<u64> {
+    if matches!(billing, "free_tier" | "local") {
+        return Some(0);
+    }
+    match (name, model) {
+        ("opencode_go", "deepseek-v4.1-flash") | ("mistral", "deepseek-v4-1-flash-1017") => {
+            Some(900)
+        }
+        ("hai", "qwen3.8-flash-next-uncensored") => Some(3333),
+        ("hai_qwen27b", "qwen3.8-27b-uncensored") => Some(2067),
+        ("arch_glm", "glm-5.3-flash") => Some(400),
+        ("groq", "openai/gpt-oss-120b") => Some(450),
+        ("cerebras", "gpt-oss-120b") => Some(725),
+        _ => None,
+    }
+}
+
+impl Tier {
+    fn rank_cost(&self) -> u64 {
+        // Failure rate with a Beta(1,1) prior, capped median wait and
+        // reference tariff. Unknown prices are not treated as zero.
+        let failures = self.attempts - self.successes;
+        let risk = 600 * (failures + 1) / (self.attempts + 2);
+        let wait = self.median_ms.unwrap_or(10_000).min(20_000) / 100;
+        let price = self.reference_microusd.unwrap_or(5000).min(5000) / 25;
+        risk + wait + price
+    }
 }
 
 fn label(value: &Value) -> Result<&str> {
@@ -140,7 +175,15 @@ impl Snapshot {
             let in_flight = slot["in_flight"].as_u64();
             let waiting = slot["waiting"].as_u64();
             let healthy = row["healthy"].as_bool();
-            let excluded = if !matches!(billing, "subscription" | "free_tier" | "local") {
+            let attempts = row["attempts"].as_u64().unwrap_or(0);
+            let successes = row["successes"].as_u64().unwrap_or(0);
+            ensure!(
+                successes <= attempts && attempts <= 32,
+                "invalid usage window"
+            );
+            let excluded = if row["charge_seen"] == true
+                || !matches!(billing, "subscription" | "free_tier" | "local")
+            {
                 Some("billing")
             } else if spec["privacy"] != true || spec["peer_local_only"] != false {
                 Some("privacy")
@@ -161,6 +204,14 @@ impl Snapshot {
             };
             tiers.push(Tier {
                 name: name.into(),
+                attempts,
+                successes,
+                median_ms: row["median_ms"].as_u64(),
+                reference_microusd: reference_cost(
+                    name,
+                    model.as_deref().unwrap_or_default(),
+                    billing,
+                ),
                 model,
                 healthy,
                 completion: completion.into(),
@@ -211,6 +262,7 @@ impl Snapshot {
             .min_by_key(|t| {
                 (
                     t.completion != "answered",
+                    t.rank_cost(),
                     t.historical,
                     t.capacity_on_dispatch,
                     !t.preferred.iter().any(|l| l == lane),
@@ -223,9 +275,11 @@ impl Snapshot {
 
     fn summary(&self) -> String {
         let mut out = format!(
-            "gateway のルーター（{}）\n一覧の先頭候補は {}。実際の振り分けは生成実績と空き枠にもよります。",
+            "gateway のルーター（{}）\n短い質問の推奨は {}。生成実績・応答時間・参考単価・空き枠を考慮します。",
             self.at,
-            self.primary.as_deref().unwrap_or("未定")
+            self.select("chat")
+                .map(|t| t.name.as_str())
+                .unwrap_or("なし")
         );
         for t in &self.tiers {
             let generation = match t.completion.as_str() {
@@ -254,6 +308,9 @@ impl Snapshot {
                 generation,
                 state
             ));
+            if t.attempts > 0 {
+                out.push_str(&format!("（直近 {}/{} 成功）", t.successes, t.attempts));
+            }
         }
         out
     }
@@ -286,10 +343,12 @@ impl Router {
         let view = self.inspect()?;
         let (mut answer, mut trace) = if remote {
             let tier = view.select(question)?;
-            let response = (self.exchange)(
-                &json!({"op":"complete","text":question,"limit":limit.min(2048),
-                "tier":tier.name,"pin":view.pin}),
-            )?;
+            let mut query = json!({"op":"complete","text":question,"limit":limit.min(2048),
+                "tier":tier.name,"pin":view.pin});
+            if tier.name == "opencode_go" && tier.model.as_deref() == Some("deepseek-v4.1-flash") {
+                query["direct_text"] = json!(true);
+            }
+            let response = (self.exchange)(&query)?;
             let answer = response["answer"].as_str().context("missing answer")?;
             ensure!(
                 response["tier"] == tier.name

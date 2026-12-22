@@ -1162,6 +1162,13 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
         if value == "FORMAT":
             reason = ("説明や前置き、句読点、引用符は一切付けず、依頼された値だけを1行でそのまま出力してください。"
                       "根拠が不十分・曖昧・未取得の場合は推測せず未確認と答えてください。")
+        elif value == "LANGUAGE":
+            reason = "不自然な英単語を混ぜず、日本語の自然な文章で答えてください。"
+        elif value == "SENTENCES":
+            reason = "依頼の文数を厳守し、前置きや箇条書きを付けず、各文を句点で終えてください。"
+        elif value == "PRECISION":
+            reason = ("原因と結果を区別し、元の説明の誤りや矛盾を点検してください。"
+                      "相対的な差を、他が完全になくなると断定しないでください。指定の文数も守ってください。")
         elif value == "GROUNDING":
             reason = "根拠のない過去の発言や作業完了を断定しない。"
         else:

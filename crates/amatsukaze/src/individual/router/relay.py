@@ -31,6 +31,28 @@ def request(path, body=None, pin=None):
         conn.close()
 
 
+def observe(tiers, models, records):
+    # Newest first. A provider alias can be repointed to a different model.
+    by_name = {row["id"]: row["model"] for row in models}
+    for tier in tiers:
+        name = tier["name"]
+        if name not in by_name:
+            continue
+        attempts = [e for e in records if e["kind"] == "attempt"
+                    and e["tier"] == name and e["model"] == by_name[name]][:32]
+        if not attempts:
+            continue
+        ok = [e["ok"] is True and e["outcome"] == "success" for e in attempts]
+        latency = sorted(e["latency_ms"] for e, success in zip(attempts, ok)
+                         if success and type(e.get("latency_ms")) is int and e["latency_ms"] >= 0)
+        if tier["completion"] == "unmeasured":
+            tier.update(completion="answered" if ok[0] else "failed", historical=True)
+        tier.update(attempts=len(ok), successes=sum(ok),
+                    median_ms=(latency[(len(latency)-1)//2]+latency[len(latency)//2])//2
+                    if latency else None,
+                    charge_seen=any((e.get("cost_usd") or 0) > 0 for e in attempts))
+
+
 def snapshot():
     status = request("/status")
     node = status["node"]
@@ -50,23 +72,12 @@ def snapshot():
                        ("in_flight", "waiting", "cooldown_remaining_ms", "window_exhausted")}
     models = [{"id": row["id"], "model": row["backend_model"]}
               for row in request("/v1/models")["data"] if "backend_model" in row]
-    # A restart clears in-process probes and completion observations. Use the
-    # latest attempted generation for the *same backend*, never prompt data.
-    if any(t["completion"] == "unmeasured" for t in tiers):
-        history = request("/v1/usage/history?limit=1000")
-        if history["source"] != "sqlite" or not history["persistence_healthy"]:
-            raise ValueError("usage history unavailable")
-        outcomes = {}
-        for event in history["records"]:
-            if event["kind"] == "attempt":
-                key = (event["tier"], event["model"])
-                ok = event["ok"] is True and event["outcome"] == "success"
-                outcomes.setdefault(key, "answered" if ok else "failed")
-        by_name = {row["id"]: row["model"] for row in models}
-        for tier in tiers:
-            key = (tier["name"], by_name.get(tier["name"]))
-            if tier["completion"] == "unmeasured" and key in outcomes:
-                tier.update(completion=outcomes[key], historical=True)
+    # Never rank a working catalog as a successful generation. Read only
+    # attempt metadata, even when all tiers already have in-memory results.
+    history = request("/v1/usage/history?limit=1000")
+    if history["source"] != "sqlite" or not history["persistence_healthy"]:
+        raise ValueError("usage history unavailable")
+    observe(tiers, models, history["records"])
     return {"at": status["generated_at"], "node": node["node"], "tiers": tiers,
             "primary": routing.get("active_primary"), "capacity": groups,
             "models": models, "identity": request("/v1/identity")}
@@ -78,6 +89,10 @@ def complete(query):
             "messages": [{"role": "user", "content": query["text"]}],
             "kamimusuhi_identity_pins": {}, "kamimusuhi_private": True,
             "kamimusuhi_zdr_required": True}
+    # This hint is internal, set only after the exact backend has been
+    # checked against the pinned identity. Never forward arbitrary options.
+    if query.get("direct_text") is True and query["tier"] == "opencode_go":
+        body["thinking"] = {"type": "disabled"}
     result = request("/v1/chat/completions", body, query["pin"])
     route = result["kamimusuhi_route"]
     choice, = result["choices"]

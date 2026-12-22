@@ -49,6 +49,48 @@ class Decisions(unittest.TestCase):
         self.assertNotIn("unique-middle", str(self.progress))
         self.team.write.assert_not_called()
 
+    def test_revise_japanese_or_sentence_count_without_leaking_the_draft(self):
+        for q, bad, corrected in [
+                ("澪、こんにちは", "空が広hasがっています。", "こんにちは。"),
+                ("一文で答えて。", "青です。赤です。", "青と赤です。"),
+                ("二文で説明して。", "赤です。", "青もあります。赤もあります。"),
+                ("夕焼けの理由を二文で説明して。", "青い光が散乱します。赤い光だけが残ります。",
+                 "短い波長の光が強く散乱します。赤や橙の光が相対的に多く届きます。")]:
+            with self.subTest(q=q):
+                self.turn = Turn(q)
+                result = response(bad)
+                self.repeat.return_value = response(corrected)
+                self.assertEqual(self.apply(result), "revised-keep")
+                self.assertNotIn(bad, str(self.repeat.call_args))
+                self.assertEqual(result["choices"][0]["message"]["content"], corrected)
+
+    def test_review_factual_contradiction_despite_high_overlap(self):
+        self.turn = Turn("虹ができる仕組みを説明して。")
+        self.team.vote.side_effect = [1, 0]
+        result = response("太陽光は白い光ではなく、その白い光が分かれます。")
+        self.repeat.return_value = response("太陽光は水滴で屈折と反射をし、波長ごとに異なる角度で出ます。")
+        self.assertEqual(self.apply(result), "revised-keep")
+        self.assertIn("矛盾", self.repeat.call_args.args[0]["messages"][-1]["content"])
+
+    def test_prose_review_preserves_technical_names_and_non_chat_lanes(self):
+        for q, good in [
+                ("短い説明を一文で。", "APIの速度は1.5倍です。"),
+                ("英文のhasを説明して", "英語のhasは動詞です。"),
+                ("二文以内で説明して", "短い例です。"),
+                ("一文字で", "あ"),
+                ("仕組みを説明して", "赤い光だけが残るわけではありません。"),
+                ("コードについて", "例は " + chr(96) + "広hasが" + chr(96) + " です。")]:
+            self.assertIsNone(answer.prose_issue(Turn(q), good))
+        self.assertIsNone(answer.prose_issue(Turn("一文で", "recall"), "原文。続き。"))
+        self.assertIsNone(answer.prose_issue(Turn("一文で", tool="log"), "ログ。続き。"))
+
+    def test_second_bad_draft_is_withheld(self):
+        self.turn = Turn("一文で答えて。")
+        self.repeat.return_value = response("お答えします。わかりません。")
+        self.assertEqual(self.apply(response("こんにちは。どうも。")), "abstain")
+        self.repeat.assert_called_once()
+
+
     def test_unsupported_claim_repaired_once_without_tools_or_memory(self):
         self.assess.side_effect = [BLOCK, OK]
         self.turn.tool = "Error: unavailable"
