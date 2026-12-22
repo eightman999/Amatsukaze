@@ -1175,7 +1175,7 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
             reason = "不自然な英単語を混ぜず、日本語の自然な文章で答えてください。"
         elif value == "FLUENCY":
             reason = ("意味・数値・比較の向きを保ち、自然な日本語に書き直してください。"
-                      "助詞と語の重複を見直し、言い切った文を読点だけでつながないでください。")
+                      "動詞の活用や助詞、語の重複を見直し、言い切った文を読点だけでつながないでください。")
         elif value == "SENTENCES":
             reason = "依頼の文数を厳守し、前置きや箇条書きを付けず、各文を句点で終えてください。"
         elif value == "PRECISION":

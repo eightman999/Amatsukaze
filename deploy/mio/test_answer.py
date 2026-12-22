@@ -134,6 +134,38 @@ class Decisions(unittest.TestCase):
                       "name_所需時間はそのままです。", "https://example.org/所需時間です"):
             self.assertEqual(answer.japanese_wording(Turn("時間は？"), value), value)
 
+    def test_explanation_retries_malformed_verbs_without_modifying_quoted_text(self):
+        self.turn = Turn("理由を短く説明して。")
+        for draft in ("強さが変わるンのは温度が違うからです。", "光が散られやすいからです。",
+                      "2000メートルの1500メートルの方が長いです。",
+                      "同じ距離を進るときは、所需の時間が変わります。", "所需の時間は同じです。"):
+            with self.subTest(draft=draft):
+                self.assertEqual(answer.prose_issue(self.turn, draft), "FLUENCY")
+                self.assertIsNone(answer.prose_issue(self.turn, f"「{draft}」という表現です。"))
+                self.assertIsNone(answer.prose_issue(self.turn, chr(96) + draft + chr(96)))
+                self.assertIsNone(answer.prose_issue(Turn("原文の表現を説明して。"), draft))
+        usage = Turn("進らないと進まないの違いを説明して。")
+        self.assertIsNone(answer.prose_issue(usage, "進らないは誤用です。"))
+        self.assertEqual(answer.prose_issue(usage, "進らないは誤用で、進るが正しいです。"), "FLUENCY")
+        for good in ("光が強く散乱されるからです。", "同じ距離を進むのにかかる時間です。", "ミシンの使い方です。",
+                     "1500メートルより2000メートルの方が長いです。", "全長10mのロープの方が長いです。"):
+            self.assertIsNone(answer.prose_issue(self.turn, good))
+        self.repeat.return_value = response("空気中の分子が光を散乱させるからです。")
+        self.assertEqual(self.apply(response("散られやすいからです。")), "revised-keep")
+        self.assertIn("活用", self.repeat.call_args.args[0]["messages"][-1]["content"])
+        self.repeat.assert_called_once()
+
+    def test_short_corrections_only_ask_for_units_when_comparing_quantities(self):
+        for question, units in (("前の説明の誤字を一文で訂正して。", False),
+                                ("さっきの説明に誤りがあれば直して。", False),
+                                ("前の説明ではどちらが長い？誤りがあれば直して。", True)):
+            rows = [USER, dict(role="assistant", content="直前の回答。"), dict(USER, content=question)]
+            last = answer.prepare_explanation(Turn(question), dict(REQUEST, messages=rows))["messages"][-1]
+            self.assertIn("正しければ根拠", last["content"])
+            self.assertIn("文数", last["content"])
+            self.assertEqual("単位" in last["content"], units)
+            self.assertEqual("概算値" in last["content"], units)
+
     def test_comparison_rechecks_prior_claim_without_using_it_as_evidence(self):
         self.turn = Turn("どちらが大きい？誤りがあれば一文で訂正して。")
         prior = "Aの方が大きい。" + "あ" * 700
@@ -180,6 +212,8 @@ class Decisions(unittest.TestCase):
         rows = [USER, dict(role="assistant", content="前の主張。"), dict(USER, content=self.turn.question)]
         body = answer.prepare_explanation(self.turn, dict(REQUEST, messages=rows))
         self.assertIn(answer.REWRITE_GUIDANCE, body["messages"][-1]["content"])
+        self.assertEqual(body["messages"][-1]["content"].count(answer.REWRITE_GUIDANCE), 1)
+        self.assertNotIn("倍率", body["messages"][-1]["content"])
         self.assertNotIn("回答の構成", rows[-1]["content"])
         self.assertEqual(answer.prose_issue(self.turn, "途中で切れた回答"), "SENTENCES")
         self.team.vote.side_effect = [1, 0]

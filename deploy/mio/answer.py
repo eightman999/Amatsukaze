@@ -33,6 +33,13 @@ _AWKWARD = re.compile(
     r"|(?:である|大きい|小さい|長い|短い)、(?:そして|そのように|したがって|そのため|つまり|正しくは)"
     r"|(?:長さ|大きさ|距離|高さ|直径|波長)に(?:はるか|遥か)に(?:小さ|大き|長|短)"
     r"|([一-龥][ぁ-ん]{1,3})、\1(?=[一-龥])")
+# Avoid guessing whether the intended verb was active, passive or transitive.
+# Only retry clear errors in explanations, not someone else's wording or dialogue.
+_MALFORMED = re.compile(
+    r"[うくぐすつぬぶむるい]ンの(?:は|が|で|を|に)"
+    r"|(?:進る|進ります|進れば|進らない|散られやす|散られにく)"
+    r"|所需の時間"
+    r"|(?<!\d)\d{1,12}([ァ-ヶーa-zA-Z]{1,12})の\d{1,12}\1の(?:方|ほう)が(?:長|短|重|軽|大き|小さ)")
 _LITERAL = re.compile(r"原文|そのまま|引用|転記|逐語|復唱|その通りに|一字一句|表記を変えず|"
                       r"中国語|繁体字|簡体字|詩歌|短歌|例文|誤用|誤字|表記例|誤った例")
 _QUOTED_OR_TERM = re.compile(
@@ -75,13 +82,17 @@ def prose_issue(turn, draft):
     prose = _CODE_SPAN.sub(" ", draft)
     if any(m.group() not in turn.question for m in _INTRUSION.finditer(prose)):
         return "LANGUAGE"
-    if editable_prose(turn) and _AWKWARD.search(_QUOTED.sub(" ", prose)):
-        return "FLUENCY"
+    explaining = _EXPLANATION.search(turn.question) or _CORRECTION.search(turn.question)
+    if editable_prose(turn):
+        plain = _QUOTED.sub(" ", prose)
+        if _AWKWARD.search(plain) or (explaining and any(
+                m.group() not in turn.question for m in _MALFORMED.finditer(plain))):
+            return "FLUENCY"
     if sentence_mismatch(turn.question, draft):
         return "SENTENCES"
     if causal_rewrite(turn) and not draft.rstrip().endswith("。"):
         return "SENTENCES"
-    if _EXPLANATION.search(turn.question) or _CORRECTION.search(turn.question):
+    if explaining:
         for sentence in re.split(r"[。！？\n]", prose):
             if (_EXCLUSIVE.search(sentence) and not _QUALIFIED.search(sentence)
                     and not re.search(r"ない|ません|ではなく|だけでなく", sentence)):
@@ -497,11 +508,8 @@ def causal_rewrite(turn):
             and bool(_CORRECTION.search(q) and re.search(r"理由を|なぜ|どうして", q)))
 
 
-REWRITE_GUIDANCE = ("言い直した文だけを答える。元の文や発言の経緯は繰り返さない。"
-                    "比較する両者を明示し、理由と結論を一度ずつ、自然な一文にまとめる。"
-                    "理由は括弧で補足せず本文に含め、求められていない数式や注釈は省く。"
-                    "「増加に伴い減少する」は「増えるほど減る」のように平易な言葉にする。"
-                    "「〜ので、〜です」のように簡潔に。")
+REWRITE_GUIDANCE = ("言い直した一文だけを返してください。比べるときは基準を明確にし、正しい関係と理由を平易な日本語で"
+                    "自然につないでください。発言の経緯や括弧書き、求められていない数値は省いてください。")
 
 
 def constrain_rewrite(turn, params):
@@ -535,16 +543,20 @@ def prepare_explanation(turn, body):
         if (len(rows) >= 3 and rows[-3]["role"] == "user" and rows[-2]["role"] == "assistant"
                 and not rows[-2].get("tool_calls")):
             turn.previous_reply = excerpt(rows[-2]["content"], 640)
-        if not causal_rewrite(turn):
-            guide += ("引用と直前の回答を点検し、大小や向きが逆なら先の誤りを明示して訂正する。"
-                      "指摘をうのみにせず、正しい場合も根拠を示す。")
-    if correction_only(turn) and not re.search(r"何倍|何桁|数値|程度|どのくらい|どれくらい|計算", q):
-        guide += "求められていない倍率や概算値は加えない。"
-    guide += ("指定の文数には訂正も含め、前置きは省く。"
-              "文体の指定がなければ話し言葉に近い自然な日本語で、主語と述語を対応させ、同じ語の重複を避ける。")
-    last = dict(rows[-1], content="【回答時の注意】" + guide + "\n【今回の発言】\n" + rows[-1]["content"])
+        guide += "直前の回答と指摘の両方を点検し、誤りがあれば訂正する。"
     if causal_rewrite(turn):
-        last["content"] += "\n【回答の構成】" + REWRITE_GUIDANCE
+        guide = REWRITE_GUIDANCE
+    elif correction_only(turn):
+        guide = ("前の回答と今回の指摘の両方を点検し、誤りがあれば訂正し、正しければ根拠を簡潔に示してください。"
+                 "前置きを省き、指定の文数を守ってください。")
+        if re.search(r"単位|数量|大小|大き[いさ]|小さ[いさ]|長い|短い|多い|少ない|高い|低い|何倍", q):
+            guide += "大小を比べるときは単位をそろえ、比較の対象を明確にしてください。"
+            if not re.search(r"何倍|何桁|数値|程度|どのくらい|どれくらい|計算", q):
+                guide += "求められていない倍率や概算値は省いてください。"
+    else:
+        guide += ("指定の文数には訂正も含め、前置きは省く。"
+                  "文体の指定がなければ話し言葉に近い自然な日本語で、主語と述語を対応させ、同じ語の重複を避ける。")
+    last = dict(rows[-1], content="【回答時の注意】" + guide + "\n【今回の発言】\n" + rows[-1]["content"])
     return dict(body, messages=[*rows[:-1], last])
 
 
