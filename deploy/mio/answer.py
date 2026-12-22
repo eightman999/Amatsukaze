@@ -24,6 +24,40 @@ _FOLLOWUP = re.compile(r"さっき|先ほど|(?:前|直前|今|元)の(?:回答|
 _EXCLUSIVE = re.compile(r"(?:だけ|のみ)(?:が|を)(?:残|届|通過|見え|反射|散乱)|完全に(?:消え|なくな|失われ)")
 _QUALIFIED = re.compile(r"相対的|大部分|ほとんど|厳密には|とは限|わけでは|とは言え|残りやす|主に|おおむね")
 
+# Review the prose surrounding quotations. Do not rewrite a comparison or
+# guess how to inflect a sentence: request a fresh, fully reviewed draft.
+_QUOTED = re.compile(r"""「[^「」]*」|『[^『』]*』|“[^“”]*”|‘[^‘’]*’|"[^"\n]*"|'[^'\n]*'|^ *>.*$""", re.M)
+_QUOTE_MARK = re.compile(r"""[「」『』“”‘’"']""")
+_AWKWARD = re.compile(
+    r"(?:です|ます|でした|ました)、(?!と[い言書思感]|ます調|です調)"
+    r"|(?:である|大きい|小さい|長い|短い)、(?:そして|そのように|したがって|そのため|つまり|正しくは)"
+    r"|(?:長さ|大きさ|距離|高さ|直径|波長)に(?:はるか|遥か)に(?:小さ|大き|長|短)"
+    r"|([一-龥][ぁ-ん]{1,3})、\1(?=[一-龥])")
+_LITERAL = re.compile(r"原文|そのまま|引用|転記|逐語|復唱|その通りに|一字一句|表記を変えず|"
+                      r"中国語|繁体字|簡体字|詩歌|短歌|例文|誤用|誤字|表記例|誤った例")
+_QUOTED_OR_TERM = re.compile(
+    _QUOTED.pattern + r"|(?:^|(?<=[ぁ-ん、。 \t]))(?P<prefix>総|平均|最短|最長|)所需時間"
+    r"(?=[はがをのでもにとやへだ、。]|から|まで|より|$)", re.M)
+
+
+def editable_prose(turn):
+    return (turn.mode == "direct" and not turn.record and turn.tool is None and not turn.outputs
+            and not turn.task and turn.mekiki is None and not turn.expected_ids
+            and not tool_task(turn.question) and _JP_KANA.search(turn.question)
+            and not _LITERAL.search(turn.question))
+
+
+def japanese_wording(turn, draft):
+    """Normalize a known mistranslation only in plain, generated Japanese."""
+    if ("所需時間" not in draft or "所需時間" in turn.question or not editable_prose(turn)
+            or not _JP_KANA.search(draft) or draft.strip() == turn.workspace_name
+            or re.search(r"[\x60<>/\\\n]|https?:|誤用|例文|誤字", draft)):
+        return draft
+    # Reject ambiguous quoting, then edit only the unquoted spans.
+    if _QUOTE_MARK.search(_QUOTED.sub("", draft)):
+        return draft
+    return _QUOTED_OR_TERM.sub(lambda m: m[0] if m["prefix"] is None else m["prefix"] + "所要時間", draft)
+
 
 def sentence_mismatch(question, draft):
     targets = _SENTENCES.findall(question)
@@ -41,6 +75,8 @@ def prose_issue(turn, draft):
     prose = _CODE_SPAN.sub(" ", draft)
     if any(m.group() not in turn.question for m in _INTRUSION.finditer(prose)):
         return "LANGUAGE"
+    if editable_prose(turn) and _AWKWARD.search(_QUOTED.sub(" ", prose)):
+        return "FLUENCY"
     if sentence_mismatch(turn.question, draft):
         return "SENTENCES"
     if causal_rewrite(turn) and not draft.rstrip().endswith("。"):
@@ -461,17 +497,24 @@ def causal_rewrite(turn):
             and bool(_CORRECTION.search(q) and re.search(r"理由を|なぜ|どうして", q)))
 
 
-REWRITE_GUIDANCE = ("引用された表現自体を評価し、発言者について推測しない。"
-                    "前半で正しい関係を示し、後半では別途、現象の理由を答える。"
-                    "条件と原因を混同せず、比較の基準が変わるときは何と何を比べるか明記する。"
-                    "「〜であり、〜ため〜。」のように読点でつなぎ、句点は末尾の一つだけにする。")
+REWRITE_GUIDANCE = ("言い直した文だけを答える。元の文や発言の経緯は繰り返さない。"
+                    "比較する両者を明示し、理由と結論を一度ずつ、自然な一文にまとめる。"
+                    "理由は括弧で補足せず本文に含め、求められていない数式や注釈は省く。"
+                    "「増加に伴い減少する」は「増えるほど減る」のように平易な言葉にする。"
+                    "「〜ので、〜です」のように簡潔に。")
 
 
 def constrain_rewrite(turn, params):
     # The grammar controls form only. The entire text still goes through decide().
     if causal_rewrite(turn):
-        params["grammar"] = (r'root ::= [^、。！？!?\r\n]+ "、" [^。！？!?\r\n]+ '
-                             r'("ため" | "ので" | "から" | "ことで" | "によって") [^。！？!?\r\n]* "。"')
+        # Permit reason-first clauses and sentences without commas. Group す
+        # with its successor to avoid a forced run-on like 「〜です、〜」.
+        params["grammar"] = (
+            'root ::= part cause tail "。"\n'
+            r'part ::= [^、。！？!?；;\r\n \t] unit* "す"*' "\n"
+            r'tail ::= unit* "す"*' "\n"
+            r'unit ::= [^。！？!?；;\r\nす] | "す"+ [^、。！？!?；;\r\nす]' "\n"
+            'cause ::= "ため" | "ので" | "から" | "ことで" | "によって" | "により"')
         limit = params.get("n_predict")
         params["n_predict"] = min(limit, 384) if type(limit) is int and limit >= 0 else 384
 
@@ -492,11 +535,13 @@ def prepare_explanation(turn, body):
         if (len(rows) >= 3 and rows[-3]["role"] == "user" and rows[-2]["role"] == "assistant"
                 and not rows[-2].get("tool_calls")):
             turn.previous_reply = excerpt(rows[-2]["content"], 640)
-        guide += ("引用と直前の回答を点検し、大小や向きが逆なら先の誤りを明示して訂正する。"
-                  "指摘をうのみにせず、正しい場合も根拠を示す。")
+        if not causal_rewrite(turn):
+            guide += ("引用と直前の回答を点検し、大小や向きが逆なら先の誤りを明示して訂正する。"
+                      "指摘をうのみにせず、正しい場合も根拠を示す。")
     if correction_only(turn) and not re.search(r"何倍|何桁|数値|程度|どのくらい|どれくらい|計算", q):
         guide += "求められていない倍率や概算値は加えない。"
-    guide += "指定の文数には訂正も含め、前置きは省く。"
+    guide += ("指定の文数には訂正も含め、前置きは省く。"
+              "文体の指定がなければ話し言葉に近い自然な日本語で、主語と述語を対応させ、同じ語の重複を避ける。")
     last = dict(rows[-1], content="【回答時の注意】" + guide + "\n【今回の発言】\n" + rows[-1]["content"])
     if causal_rewrite(turn):
         last["content"] += "\n【回答の構成】" + REWRITE_GUIDANCE
