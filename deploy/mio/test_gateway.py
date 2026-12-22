@@ -369,6 +369,97 @@ class HTTP(unittest.TestCase):
         return res.status, json.loads(res.read())
 
     @patch("gateway.answer.decide", return_value=("keep", ""))
+    def test_auto_route_single_user_after_local_review(self, decide):
+        question = "TCPとUDPの違いを具体例を交えて比較して。"
+        self.server.answers = self.server.auto_route = self.server.progress = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        # The local ballot used 41s, then the router used another 10s.
+        # Only time after dispatch counts against the router timeout.
+        clock = MagicMock()
+        clock.time.return_value = 100
+        clock.monotonic.return_value = 0
+
+        def slow_ballot(_):
+            clock.monotonic.return_value = 41
+            return 1
+
+        def wait_once(*_):
+            ready = clock.monotonic.return_value == 51
+            clock.monotonic.return_value = 51
+            return ([1] if ready else [], [], [])
+
+        self.server.review.vote.side_effect = slow_ballot
+        router = MagicMock(timeout=40)
+        res = router.getresponse.return_value
+        res.status = 200
+        res.read.return_value = gateway.dump({
+            "model": "kamimusuhi", "kamimusuhi_route": {
+                "tier": "example", "model": "general", "billing": "subscription"},
+            "choices": [{"message": {"role": "assistant", "content": "verified text"},
+                         "finish_reason": "stop"}]})
+        rows = [SYSTEM, dict(USER, content="previous plain turn"),
+                ASSISTANT, RESULT, {"role": "assistant", "content": "old answer"},
+                dict(USER, content=question)]
+        req = dict(REQUEST, messages=rows, stream=True, max_tokens=99)
+        conn = gateway.Local("localhost", timeout=3)
+        conn.path = self.path
+        self.addCleanup(conn.close)
+        with patch("gateway.http.client.HTTPConnection", return_value=router) as client, patch(
+                "gateway.poll.select", side_effect=wait_once), patch("gateway.time", clock):
+            conn.request("POST", gateway.CHAT, gateway.dump(req),
+                         {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
+            response = conn.getresponse()
+            self.assertEqual(response.status, 200)
+            sse = response.read().decode()
+        client.assert_called_once_with("127.0.0.1", 18763, timeout=40)
+        router.request.assert_called_once()
+        method, path, data, _ = router.request.call_args.args
+        self.assertEqual((method, path), ("POST", gateway.CHAT))
+        self.assertEqual(json.loads(data), {"model": "kamimusuhi", "max_tokens": 99,
+                         "messages": [dict(USER, content=question)], "stream": False})
+        self.assertIn("応答待ち", sse)
+        self.assertIn("example / general", sse)
+        self.assertIn("verified text", sse)
+        self.assertTrue(sse.endswith("data: [DONE]\n\n"))
+        self.assertEqual(decide.call_args.args[2], "verified text")
+
+    @patch("gateway.answer.decide", return_value=("keep", ""))
+    def test_auto_route_failure_and_all_vetoes_stay_local(self, decide):
+        q = "TCPとUDPの違いを具体例を交えて比較して。"
+        req = dict(REQUEST, messages=[SYSTEM, dict(USER, content=q)])
+        self.server.answers = True
+        self.server.review = MagicMock()
+        router = MagicMock()
+        router.getresponse.return_value.status = 503
+        for enabled, mode, vote, session, attempts in (
+                (False, "direct", 1, "off", 0), (True, "direct", 0, "no", 0),
+                (True, "direct", True, "invalid", 0), (True, "direct", 1, "", 0),
+                (True, "skip", 1, "skip", 0), (True, "unavailable", 1, "down", 0),
+                (True, "direct", 1, "same", 1), (True, "direct", 1, "same", 1)):
+            self.server.auto_route = enabled
+            self.server.review.review.return_value = ("", mode)
+            self.server.review.vote.return_value = vote
+            local = MagicMock()
+            reply = local.getresponse.return_value
+            reply.status = 200
+            reply.read.return_value = gateway.dump({
+                "choices": [{"finish_reason": "stop", "message": {"content": "local"}}]})
+            conn = gateway.Local("localhost", timeout=3)
+            conn.path = self.path
+            self.addCleanup(conn.close)
+            with patch("gateway.Local", return_value=local), patch(
+                    "gateway.http.client.HTTPConnection", return_value=router):
+                conn.request("POST", gateway.CHAT, gateway.dump(req),
+                             {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": session})
+                res = conn.getresponse()
+                self.assertEqual(res.status, 200, (session, mode))
+                self.assertEqual(json.loads(res.read())["choices"][0]["message"]["content"], "local")
+            local.request.assert_called_once()
+            self.assertEqual(router.request.call_count, attempts, (session, mode))
+
+
+    @patch("gateway.answer.decide", return_value=("keep", ""))
     @patch("gateway.render_text", return_value={"prompt": "test"})
     def test_prefix_requires_reviewed_opencode_session(self, render, decide):
         client = MagicMock()
