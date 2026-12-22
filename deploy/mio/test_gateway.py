@@ -195,6 +195,51 @@ class Prefix(unittest.TestCase):
             self.assertEqual(dict(split, messages=body["messages"][:1] + split["messages"][2:]), body)
             self.assertIs(gateway.stable_prefix(split, Turn("sample", mode="off")), split)
 
+    def test_local_prose_compacts_only_text_only_corrections(self):
+        q = "前の大小関係は正しい？理由を一文で言い直して。"
+        turn = Turn(q)
+        initial = self.prepare(SYSTEM, USER, dict(role="assistant", content="前の回答。"), dict(USER, content=q))
+        split = gateway.stable_prefix(initial, turn)
+        body = gateway.answer.prepare_explanation(turn, split)
+        original = copy.deepcopy(body)
+        prose = gateway.local_prose(body, turn)
+        self.assertEqual(original, body)
+        self.assertEqual(prose["messages"][0]["content"], initial["messages"][0]["content"].replace(CATALOG, ""))
+        self.assertEqual(prose["messages"][1:], body["messages"][2:])
+        self.assertIn("どちらが大きいか", prose["messages"][-1]["content"])
+        self.assertEqual(prose["reasoning_effort"], "high")
+        self.assertTrue(set(prose).isdisjoint({"tools", "tool_choice", "parallel_tool_calls"}))
+        for alt in (dict(body, max_tokens=128), dict(body, tool_choice="required"),
+                    dict(body, messages=[*body["messages"][:2], USER, ASSISTANT, RESULT, *body["messages"][2:]]),
+                    dict(body, messages=[SYSTEM, *body["messages"][2:]]),
+                    dict(body, messages=[body["messages"][0], dict(role="system", content="other"), *body["messages"][2:]])):
+            self.assertIs(gateway.local_prose(alt, turn), alt)
+        for prefix in ("ログの", "テストの", "この設定の", "ファイルの"):
+            self.assertIs(gateway.local_prose(body, Turn(prefix + q, previous_reply="先の説明。")), body)
+
+    def test_local_explanation_excludes_operational_and_ambiguous_requests(self):
+        for q, high in (("ローカルのみで、氷が浮く理由を子どもにもわかるように二文で説明して。", True),
+                        ("ローカルだけで、友だちを誘う一言を考えて。", True),
+                        ("ローカルのみで、氷が浮く理由を説明して。", False),
+                        ("ローカルだけで、資料を小学生にもわかるように解説して。", False),
+                        ("ローカルだけで、天気予報を伝える一言を考えて。", False),
+                        ("ローカルだけで、今日の天気が崩れた理由を説明して。", False),
+                        ("ローカルのみで、使えるツールの一覧を説明して。", False),
+                        ("ローカルのみで、エラーの理由を説明して。", False),
+                        ("ローカルのみで、原文を引用して説明して。", False),
+                        ("氷が浮く理由を説明して。", False)):
+            with self.subTest(q=q):
+                turn = Turn(q)
+                body = gateway.stable_prefix(self.prepare(SYSTEM, dict(USER, content=q)), turn)
+                new = gateway.local_prose(body, turn)
+                self.assertEqual(new["reasoning_effort"], "high" if high else "low")
+                if high:
+                    self.assertNotIn("tools", new)
+                    self.assertIn(q, new["messages"][-1]["content"])
+                else:
+                    self.assertIs(new, body)
+                self.assertEqual(body["messages"][-1]["content"], q)
+
     def test_only_standalone_greeting_can_skip_discovery(self):
         original = self.prepare(SYSTEM, HELLO)
         greeting = gateway.stable_prefix(original, Turn(HELLO["content"]))
@@ -420,6 +465,43 @@ class HTTP(unittest.TestCase):
             self.assertEqual(payload["id_slot"], 0)
             self.assertEqual(payload["prompt"].count("<think>"), 1)
         self.assertNotIn("未採用", json.dumps(json.loads(calls[2].args[2]), ensure_ascii=False))
+
+    @patch("gateway.answer.decide", side_effect=[("retry", "PRECISION"), ("keep", "")])
+    def test_local_causal_chat_keeps_retry_text_only_on_unsupported_effort(self, decide):
+        self.server.answers = self.server.stable_prefix = self.server.dual_slot = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        q = dict(USER, content="前の説明は正しい？理由を一文で言い直して。")
+        prior = dict(role="assistant", content="前の回答。")
+        req = dict(REQUEST, messages=[SYSTEM, USER, prior, q])
+        client = MagicMock()
+        first, draft_reply, template, final = [MagicMock(status=s) for s in (400, 200, 200, 200)]
+        draft_reply.read.return_value = gateway.dump({"choices": [{
+            "message": {"content": "未採用。", "reasoning_content": "internal"}, "finish_reason": "stop"}]})
+        template.read.return_value = gateway.dump({"prompt": "input<|im_start|>assistant\n<think>"})
+        final.read.return_value = gateway.dump(dict(content="温度が下がったためです。", stop=True, stop_type="eos",
+                                                  tokens_evaluated=64, tokens_predicted=8, truncated=False))
+        client.getresponse.side_effect = [first, draft_reply, template, final]
+        conn = gateway.Local("localhost", timeout=3)
+        self.addCleanup(conn.close)
+        conn.path = self.path
+        with patch("gateway.Local", return_value=client):
+            conn.request("POST", gateway.CHAT, gateway.dump(req),
+                         {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
+            res = conn.getresponse()
+            self.assertEqual(res.status, 200)
+            self.assertEqual(json.loads(res.read())["choices"][0]["message"],
+                             {"role": "assistant", "content": "温度が下がったためです。"})
+        calls = client.request.call_args_list
+        self.assertEqual([c.args[1] for c in calls], [gateway.CHAT, gateway.CHAT, "/apply-template", "/completion"])
+        payloads = [json.loads(c.args[2]) for c in calls]
+        self.assertEqual([p["reasoning_effort"] for p in payloads[:3]], ["high", "low", "low"])
+        self.assertTrue(all("tools" not in p for p in payloads))
+        self.assertEqual(payloads[1]["id_slot"], 0)
+        self.assertNotIn("未採用", str(payloads))
+        self.assertNotIn("internal", str(payloads))
+        self.assertIn("grammar", payloads[-1])
+        self.assertEqual(decide.call_count, 2)
 
     @patch("gateway.answer.decide", return_value=("keep", ""))
     def test_auto_route_single_user_after_local_review(self, decide):

@@ -193,6 +193,41 @@ def without_skill_catalog(prefix):
     return None
 
 
+def local_prose(body, turn):
+    """Allow native reasoning on short prose without tool or discovery metadata."""
+    rows = body["messages"]
+    if (not answer.editable_prose(turn) or len(rows) < 3 or body["max_tokens"] < 512
+            or body.get("tool_choice", "auto") != "auto" or not body.get("tools")
+            or rows[0]["role"] != "system" or rows[1]["role"] != "system"
+            or any(r["role"] not in ("user", "assistant") or r.get("tool_calls") for r in rows[2:])):
+        return body
+    q = turn.question
+    if re.search(r"作業|最新|実行|操作|設定|環境|調べ|検索|参照|この(?:処理|問題|結果)|現在|更新|保存|確認|表示|読[みむん]|"
+                 r"今日|天気|予報|時刻|リポジトリ|テスト|ログ|エラー|スキル|コマンド|取得|送信|端末|アプリ|データ|"
+                 r"一覧|プロジェクト|サーバ|過去|履歴|記憶|前回|資料|装置|パソコン|フォルダ|画面|記録|削除|修正", q):
+        return body
+    messages = rows[2:]
+    if not answer.causal_rewrite(turn):
+        # An explicit request for a line of dialogue or explanation for a
+        # specified audience. "Local only" by itself does not exclude tools.
+        if not re.fullmatch(r"ローカル(?:のみ|だけ)で、[ぁ-んァ-ヶ一-龥々ー]{4,120}"
+                            r"(?:一言を考えて|(?:わかる|分かる|伝わる)ように(?:[一二三]文で)?(?:説明|解説)して)。?", q):
+            return body
+        note = ("自然な日本語の一言だけを返してください。依頼にない状況を事実として付け足さないでください。"
+                if "一言を考えて" in q else
+                "標準的な日本語で、用語は正確に書き、意味を身近な言葉で説明してください。")
+        messages[-1] = dict(rows[-1], content=rows[-1]["content"] + "\n" + note)
+    prefix = without_skill_catalog(rows[0]["content"])
+    if not prefix or not rows[1]["content"].startswith("\n\n"):
+        return body
+    system = dict(rows[0], content=prefix + rows[1]["content"])
+    out = dict(body, messages=[system, *messages], reasoning_effort="high",
+               chat_template_kwargs={"reasoning_strength": "high"})
+    for key in ("tools", "tool_choice", "parallel_tool_calls"):
+        out.pop(key, None)
+    return out
+
+
 def stable_prefix(body, turn):
     """Keep dynamic data after Muse's tool declarations, without retaining requests."""
     rows = body["messages"]
@@ -1178,6 +1213,8 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
                       "動詞の活用や助詞、語の重複を見直し、言い切った文を読点だけでつながないでください。")
         elif value == "SENTENCES":
             reason = "依頼の文数を厳守し、前置きや箇条書きを付けず、各文を句点で終えてください。"
+        elif value == "SCALE":
+            reason = "求められていない倍率や概算値を加えず、比較の向きをはっきり示してください。"
         elif value == "PRECISION":
             reason = ("原因と結果を区別し、比較対象・単位・大小の向きと元の説明の矛盾を点検してください。"
                       "元の主張を訂正する場合は誤りを認めてください。"
@@ -1397,7 +1434,7 @@ class Handler(BaseHTTPRequestHandler):
                 if (self.server.adaptive and not manual and turn.mode == "direct"
                         and not turn.record and muse_retry.eligible(turn.question, draft)):
                     failure = (turn.question, draft)
-                if failure or turn.outputs or (split_prefix and (fast or implementation) and body.get("tools")):
+                if failure or turn.outputs or prose_chat or (split_prefix and (fast or implementation) and body.get("tools")):
                     # Only the template sees the definitions. The completion
                     # endpoint can return text only, never another invocation.
                     template = (multi_tools.answer_input(body, repair=True) if turn.outputs else
@@ -1520,6 +1557,7 @@ class Handler(BaseHTTPRequestHandler):
                 notify("ツール結果を受信、Muse に送信" if body["messages"][-1]["role"] == "tool"
                        else "Muse に送信")
             fast = raw = None
+            prose_chat = False
             finished = False
             implementation = False
             if external is not None:
@@ -1535,7 +1573,11 @@ class Handler(BaseHTTPRequestHandler):
                                                   compact_edits=split_prefix and self.server.compact_edits)
                 if raw is None and not finished:
                     body = answer.prepare_explanation(turn, body)
-                if raw is None and (finished or answer.correction_only(turn)
+                    if split_prefix and self.server.dual_slot:
+                        prose = local_prose(body, turn)
+                        prose_chat = prose is not body
+                        body = prose
+                if raw is None and not prose_chat and (finished or answer.correction_only(turn)
                                     or answer.direct_text(turn.question, mode, body["messages"])):
                     try:
                         template = multi_tools.answer_input(body) if turn.outputs else body
@@ -1545,7 +1587,7 @@ class Handler(BaseHTTPRequestHandler):
                         if turn.outputs:
                             raise
                         progress("通常の生成経路に切り替え")
-            if (external is None and turn and split_prefix and self.server.code_tasks and self.server.edit_tools
+            if (external is None and turn and split_prefix and not prose_chat and self.server.code_tasks and self.server.edit_tools
                     and raw is None and fast is None and not finished):
                 catalog = skill_catalog(body["messages"][0]["content"])
                 if catalog:
@@ -1577,6 +1619,14 @@ class Handler(BaseHTTPRequestHandler):
                 client.request("POST", "/completion" if fast else CHAT, dump(upstream_payload),
                                {"Content-Type": "application/json"})
                 reply = wait(client)
+                if not fast and reply.status == 400 and body.get("reasoning_effort") == "high":
+                    # Some local templates accept only the existing low setting.
+                    # No completion was started. Preserve the same tool boundary.
+                    reply.close()
+                    client.close()
+                    body = dict(body, reasoning_effort="low", chat_template_kwargs={"reasoning_strength": "low"})
+                    client.request("POST", CHAT, dump(dict(body, id_slot=0)), {"Content-Type": "application/json"})
+                    reply = wait(client)
                 if reply.status != 200:
                     raise ValueError("upstream")
                 if fast:
