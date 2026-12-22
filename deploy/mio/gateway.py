@@ -1357,7 +1357,8 @@ class Handler(BaseHTTPRequestHandler):
                                          else "読み取り要求を高速生成")
             selected = raw is not None
             if not selected:
-                upstream_payload = fast or (dict(body, id_slot=0) if self.server.dual_slot else body)
+                # Slot selection belongs to llama-server. The individual API rejects extra fields.
+                upstream_payload = fast or (dict(body, id_slot=0) if self.server.dual_slot and not memory else body)
                 client.request("POST", "/completion" if fast else CHAT, dump(upstream_payload),
                                {"Content-Type": "application/json"})
                 reply = wait(client)
