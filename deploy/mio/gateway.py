@@ -969,6 +969,138 @@ def quick_request(req, body, turn, server, wait, progress, *, compact_edits=Fals
     return None, finished
 
 
+def _rank_call(code, query, candidates):
+    # Only literal OpenCode calls returning the result unchanged. Never evaluate client code.
+    if not isinstance(code, str) or len(code) > 8192 or sum(map(len, candidates)) + len(query) > 4096:
+        return False
+
+    def literal(value):
+        quoted = json.dumps(value, ensure_ascii=False)
+        return re.escape(quoted) if "'" in value else (
+            "(?:" + re.escape(quoted) + "|" + re.escape("'" + quoted[1:-1] + "'") + ")")
+
+    items = r"\s*,\s*".join(literal(item) for item in candidates)
+    pattern = (
+        r"\s*(?:(?:const|let)\s+(\w+)\s*=|return\s+)\s*await\s+"
+        r"""tools\s*\[\s*(?:"mio-swarm"|'mio-swarm')\s*\]\s*\.\s*minidora_rank\s*\(\s*\{\s*"""
+        r"""(?:query|"query"|'query')\s*:\s*""" + literal(query) +
+        r"""\s*,\s*(?:candidates|"candidates"|'candidates')\s*:\s*\[\s*""" + items +
+        r"\s*,?\s*\]\s*,?\s*\}\s*\)\s*;?\s*(?(1)return\s+\1\s*;?)\s*")
+    return re.fullmatch(pattern, code) is not None
+
+
+
+
+def _rank_fields(question):
+    # Consume whole quoted values before interpreting any field or sentence boundary.
+    field = None
+    queries, candidates = [], []
+    for m in re.finditer(r'「([^「」\n]*)」|"([^"\n]*)"|(query|candidates|。|indices|先頭番号)', question, re.I):
+        marker = (m[3] or "").lower()
+        if marker == "query" and field is None:
+            field = queries
+        elif marker == "candidates" and field is queries:
+            field = candidates
+        elif marker and field is candidates:
+            break
+        elif not marker and field is not None:
+            value = m[1] if m[1] is not None else m[2]
+            if not value or len(field) >= 64:
+                return None
+            field.append(value)
+    if len(queries) == 1 and candidates:
+        return queries[0], candidates
+    return None
+
+
+class RankReceipts:
+    """Bounded, process-local evidence of successful /rank results. Never store prompts."""
+    def __init__(self):
+        self.recent = {}
+        self.lock = threading.Lock()
+
+    @staticmethod
+    def key(query, candidates):
+        return hashlib.sha256(dump([query, candidates])).digest()
+
+    def record(self, query, candidates, indices):
+        key = self.key(query, candidates)
+        with self.lock:
+            self.recent.pop(key, None)
+            if len(self.recent) >= 64:
+                self.recent.pop(next(iter(self.recent)))
+            self.recent[key] = time.monotonic(), tuple(indices)
+
+    def matches(self, turn, messages):
+        if (turn.tool_kind != "tool_result" or turn.tool_ambiguous or turn.expected_top_index is None
+                or len(messages) < 2 or messages[-1]["role"] != "tool"
+                or messages[-1]["content"] != turn.tool):
+            return False
+        calls = messages[-2].get("tool_calls", [])
+        if len(calls) != 1 or calls[0]["id"] != messages[-1]["tool_call_id"]:
+            return False
+        # Match the actual request, not a plausible index in the model's tool transcript.
+        fields = _rank_fields(turn.question)
+        if fields is None:
+            return False
+        query, candidates = fields
+        fn = calls[0]["function"]
+        try:
+            args = loads(fn["arguments"])
+            result = loads(turn.tool)
+        except (ValueError, TypeError, RecursionError):
+            return False
+        if not isinstance(args, dict) or not isinstance(result, dict) or set(result) != {"indices"}:
+            return False
+        if fn["name"] == "execute":
+            if not _rank_call(args.get("code"), query, candidates):
+                return False
+        elif (fn["name"] != "mio-swarm_minidora_rank"
+              or args != {"query": query, "candidates": candidates}):
+            return False
+        order = result["indices"]
+        if (not isinstance(order, list) or len(order) != len(candidates)
+                or any(type(n) is not int for n in order) or sorted(order) != list(range(len(order)))
+                or str(order[0]) != turn.expected_top_index):
+            return False
+        with self.lock:
+            key = self.key(query, candidates)
+            evidence = self.recent.get(key)
+            if not evidence or time.monotonic() - evidence[0] > 120 or evidence[1] != tuple(order):
+                return False
+            del self.recent[key]
+            return True
+
+
+_TOOL_MARKUP = re.compile(r"<\s*/?\s*(?:tool_calls?\b|(?:function|parameter)\s*=)", re.I)
+
+
+def final_reply(choice, turn):
+    """Keep actual structured calls separate from tool syntax generated as plain prose."""
+    message = choice["message"]
+    if message.get("tool_calls"):
+        if _TOOL_MARKUP.search(message.get("content") or ""):
+            message["content"] = ""
+        return
+    if turn and answer.minidora_index_request(turn.question) and (
+            not turn.rank_confirmed or turn.tool_ambiguous or message.get("content") != turn.expected_top_index):
+        message["content"] = "順位を照合できませんでした。"
+    elif _TOOL_MARKUP.search(message.get("content") or ""):
+        status = turn.memory_result if turn and turn.mode == "write" else None
+        message["content"] = {
+            "保存確認済み": "記憶に保存しました。",
+            "登録済み": "すでに記憶に登録されています。",
+            "参照対象から除外": "指定された項目を記憶の参照対象から外しました。",
+            "該当なし": "該当する記憶はありません。",
+        }.get(status, "参照できる記録がありません。" if turn and turn.mode == "missing"
+              else "回答を確認できなかったため、表示を保留しました。")
+    else:
+        return
+    choice["finish_reason"] = "stop"
+
+
+
+
 def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
     choice = result["choices"][0]
     if choice["message"].get("tool_calls"):
@@ -1159,6 +1291,7 @@ class Handler(BaseHTTPRequestHandler):
                         max_total_chars=self.server.rank_rerank_max_chars,
                         lock=self.server.slot1_lock or self.server.rank_rerank_lock,
                     )
+                self.server.rank_receipts.record(query, texts, indices)
                 return self.send(200, {"indices": indices})
             selector = (self.server.selector if self.server.answers and answer.is_turn(req, self.headers)
                         else None)
@@ -1204,6 +1337,8 @@ class Handler(BaseHTTPRequestHandler):
                 top_idx, top_status = answer.extract_verified_top_index(question, turn.tool, turn.tool_kind)
                 if top_status == "verified":
                     turn.expected_top_index = top_idx
+                    if answer.minidora_index_request(question):
+                        turn.rank_confirmed = self.server.rank_receipts.matches(turn, body["messages"])
                 elif top_status == "ambiguous":
                     turn.tool_ambiguous = True
         progress = notify if show else lambda _: None
@@ -1316,7 +1451,10 @@ class Handler(BaseHTTPRequestHandler):
             fast = raw = None
             finished = False
             implementation = False
-            if manual:
+            if turn and turn.rank_confirmed:
+                progress("MiniDora · 返却済みの順位と照合完了")
+                raw = {"choices": [{"message": {"content": turn.expected_top_index}, "finish_reason": "stop"}]}
+            elif manual:
                 fast = with_retry(body, manual)
             elif turn:
                 if self.server.quick_tools:
@@ -1377,6 +1515,7 @@ class Handler(BaseHTTPRequestHandler):
             if turn:
                 polisher = (lambda q, d: muse_polish_japanese(self.server.polish_upstream, q, d)) if self.server.polish_upstream else None
                 outcome = reviewed_answer(self.server.review, turn, body, result, repeat, progress, polish=polisher)
+            final_reply(result["choices"][0], turn)
             if show:
                 result.update(meta)
                 count = len(result["choices"][0]["message"].get("tool_calls", []))
@@ -1430,6 +1569,10 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     rank_rerank_max_chars = 4096
     slot1_lock = None
     rank_rerank_lock = None
+
+    def __init__(self, *args, **kwargs):
+        self.rank_receipts = RankReceipts()
+        super().__init__(*args, **kwargs)
 
     def handle_error(self, request, client_address):
         print("Gateway request interrupted", file=sys.stderr)
