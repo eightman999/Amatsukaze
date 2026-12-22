@@ -292,6 +292,20 @@ class RankAndText(unittest.TestCase):
             name="mio-swarm_minidora_rank", arguments=json.dumps(dict(query=self.query, candidates=self.candidates)))
         self.assertTrue(self.match(direct))
 
+    def test_quoted_rank_inputs_are_not_field_boundaries(self):
+        for left, right in (("「", "」"), ('"', '"')):
+            self.query = "queryとcandidatesの書き方"
+            self.candidates = ["予定。詳細", "indicesと先頭番号", "query"]
+            self.question = ('「補足」minidora_rank の query は「queryとcandidatesの書き方」、'
+                             'candidates は「予定。詳細」「indicesと先頭番号」「query」。'
+                             'indices の先頭番号だけ答えてください。例は「1」です。')
+            self.question = self.question.replace("「", left).replace("」", right)
+            code = ('return await tools["mio-swarm"].minidora_rank('
+                    '{query:"queryとcandidatesの書き方",candidates:["予定。詳細","indicesと先頭番号","query"]});')
+            self.assertTrue(self.match(self.messages(code)))
+            self.assertFalse(self.match(self.messages(code.replace("予定。詳細", "予定"))))
+        self.assertIsNone(gateway._rank_fields("query「」candidates「A」"))
+
     def test_only_confirmed_rank_survives_a_soft_vote(self):
         team = MagicMock()
         team.rank.return_value = [1, 0]

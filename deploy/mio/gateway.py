@@ -991,6 +991,28 @@ def _rank_call(code, query, candidates):
 
 
 
+def _rank_fields(question):
+    # Consume whole quoted values before interpreting any field or sentence boundary.
+    field = None
+    queries, candidates = [], []
+    for m in re.finditer(r'「([^「」\n]*)」|"([^"\n]*)"|(query|candidates|。|indices|先頭番号)', question, re.I):
+        marker = (m[3] or "").lower()
+        if marker == "query" and field is None:
+            field = queries
+        elif marker == "candidates" and field is queries:
+            field = candidates
+        elif marker and field is candidates:
+            break
+        elif not marker and field is not None:
+            value = m[1] if m[1] is not None else m[2]
+            if not value or len(field) >= 64:
+                return None
+            field.append(value)
+    if len(queries) == 1 and candidates:
+        return queries[0], candidates
+    return None
+
+
 class RankReceipts:
     """Bounded, process-local evidence of successful /rank results. Never store prompts."""
     def __init__(self):
@@ -1018,16 +1040,10 @@ class RankReceipts:
         if len(calls) != 1 or calls[0]["id"] != messages[-1]["tool_call_id"]:
             return False
         # Match the actual request, not a plausible index in the model's tool transcript.
-        fields = re.split(r"query|candidates", turn.question, maxsplit=2, flags=re.I)
-        if len(fields) != 3:
+        fields = _rank_fields(turn.question)
+        if fields is None:
             return False
-        quoted = re.compile(r'「([^「」\n]+)」|"([^"\n]+)"')
-        queries = quoted.findall(fields[1])
-        options = quoted.findall(re.split(r"。|indices|先頭番号", fields[2], maxsplit=1, flags=re.I)[0])
-        if len(queries) != 1 or not 1 <= len(options) <= 64:
-            return False
-        query = queries[0][0] or queries[0][1]
-        candidates = [a or b for a, b in options]
+        query, candidates = fields
         fn = calls[0]["function"]
         try:
             args = loads(fn["arguments"])
