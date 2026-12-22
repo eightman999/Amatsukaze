@@ -175,6 +175,23 @@ class Decisions(unittest.TestCase):
         self.assertEqual(answer.prose_issue(Turn("蒸発の理由は？"), "水蒸になる。"), "FLUENCY")
         self.assertIsNone(answer.prose_issue(Turn("蒸発の理由は？"), "水蒸気になる。"))
 
+    def test_qualitative_comparison_check_scope(self):
+        q = "前の説明ではどちらが大きい？誤りがあれば直して。"
+        turn = Turn(q, previous_reply="風船が膨らみます。")
+        self.assertTrue(answer.comparison_check(turn))
+        self.assertTrue(answer.comparison_check(Turn("前の説明で千の方が一より長い？誤りがあれば直して。",
+                                                    previous_reply="単位が異なります。")))
+        self.assertIsNone(answer.prose_issue(turn, "直径は約0.3メートルです。"))
+        self.assertIsNone(answer.prose_issue(turn, "前者のほうが大きいです。"))
+        self.assertIsNone(answer.prose_issue(Turn(q, previous_reply="直径は0.3m。"), "直径は0.3mです。"))
+        self.assertFalse(answer.comparison_check(Turn(q)))
+        for other in (Turn(q, "recall", ROW), Turn(q, tool="result"), Turn("数値で" + q),
+                      Turn("前の説明だとやり方が大きい問題ですね。誤りがあれば直して。"),
+                      Turn("何センチかも教えて。" + q), Turn("どれぐらいかも知りたい。" + q),
+                      Turn("理由も説明して。" + q), Turn("原文のまま" + q)):
+            other.previous_reply = "前の回答。"
+            self.assertFalse(answer.comparison_check(other))
+
     def test_short_corrections_only_ask_for_units_when_comparing_quantities(self):
         for question, units in (("前の説明の誤字を一文で訂正して。", False),
                                 ("さっきの説明に誤りがあれば直して。", False),
