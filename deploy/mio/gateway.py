@@ -1,4 +1,5 @@
 """Local OpenAI-compatible gateway. Only the client executes tools."""
+from contextlib import closing
 import hashlib
 import hmac
 import http.client
@@ -20,6 +21,7 @@ from http.server import BaseHTTPRequestHandler
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer
+import auto_route
 import code_tasks
 import decision
 import edit_tools
@@ -1326,6 +1328,7 @@ class Handler(BaseHTTPRequestHandler):
             emit({"reasoning_content": f"澪 · {seconds}秒 · {status}\n"})
 
         mode = outcome = "off"
+        route = "memory" if memory else "muse"
         turn = None
         if not memory and self.server.answers and answer.is_turn(req, self.headers):
             question = next(m["content"] for m in reversed(body["messages"]) if m["role"] == "user")
@@ -1395,6 +1398,37 @@ class Handler(BaseHTTPRequestHandler):
                         self.wfile.write(b": waiting\n\n")
             return connection.getresponse()
 
+        def try_external():
+            if (not self.server.auto_route or not turn or manual or mode != "direct"
+                    or turn.record or not interactive(req, self.headers)):
+                return None
+            try:
+                if not auto_route.candidate(req["messages"], turn.question):
+                    return None
+                vote = self.server.review.vote(auto_route.ballot(turn.question))
+                if type(vote) is not int or vote != 1:
+                    return None
+                if not self.server.attempts.reserve(self.headers["x-opencode-session-id"], turn.question):
+                    return None
+                progress("外部推論 · 今回の質問だけをルーターへ送信")
+                query = auto_route.payload(turn.question, body["max_tokens"])
+                with closing(http.client.HTTPConnection("127.0.0.1", 18763, timeout=40)) as router:
+                    router.request("POST", CHAT, dump(query), {"Content-Type": "application/json"})
+                    reply = wait(router)
+                    require(reply.status == 200)
+                    data = loads(reply.read(MAX_BODY))
+                tier, model = auto_route.verified(data)
+                require(not _TOOL_MARKUP.search(data["choices"][0]["message"]["content"]))
+                verified = complete(query, data)
+            except (OSError, ValueError, http.client.HTTPException, TypeError, IndexError,
+                    KeyError, RecursionError, AttributeError):
+                progress("外部推論を確認できず、端末内で回答")
+                print("external=unavailable fallback=muse", flush=True)
+                return None
+            progress(f"外部推論 · {tier} / {model} の回答を澪が確認中")
+            print(f"external=received tier={tier} model={model}", flush=True)
+            return verified
+
         try:
             if stream:
                 self.send_response_only(200)
@@ -1445,13 +1479,16 @@ class Handler(BaseHTTPRequestHandler):
                     prepared = stable_prefix(body, turn)
                     split_prefix = prepared is not body
                     body = prepared
-            if show:
+            external = try_external()
+            if show and external is None:
                 notify("ツール結果を受信、Muse に送信" if body["messages"][-1]["role"] == "tool"
                        else "Muse に送信")
             fast = raw = None
             finished = False
             implementation = False
-            if turn and turn.rank_confirmed:
+            if external is not None:
+                route = "external"
+            elif turn and turn.rank_confirmed:
                 progress("MiniDora · 返却済みの順位と照合完了")
                 raw = {"choices": [{"message": {"content": turn.expected_top_index}, "finish_reason": "stop"}]}
             elif manual:
@@ -1468,7 +1505,7 @@ class Handler(BaseHTTPRequestHandler):
                         if turn.outputs:
                             raise
                         progress("通常の生成経路に切り替え")
-            if (turn and split_prefix and self.server.code_tasks and self.server.edit_tools
+            if (external is None and turn and split_prefix and self.server.code_tasks and self.server.edit_tools
                     and raw is None and fast is None and not finished):
                 catalog = skill_catalog(body["messages"][0]["content"])
                 if catalog:
@@ -1494,7 +1531,7 @@ class Handler(BaseHTTPRequestHandler):
                                 progress(f"実装対象 {len(batch.items)}件の読み取り要求を高速生成" if batch
                                          else "読み取り要求を高速生成")
             selected = raw is not None
-            if not selected:
+            if external is None and not selected:
                 # Slot selection belongs to llama-server. The individual API rejects extra fields.
                 upstream_payload = fast or (dict(body, id_slot=0) if self.server.dual_slot and not memory else body)
                 client.request("POST", "/completion" if fast else CHAT, dump(upstream_payload),
@@ -1511,7 +1548,7 @@ class Handler(BaseHTTPRequestHandler):
                     raw = read_completion(reply, loads, notify, start, client.timeout)
                 else:
                     raw = loads(reply.read(MAX_BODY))
-            result = complete(body, raw)
+            result = external if external is not None else complete(body, raw)
             if turn:
                 polisher = (lambda q, d: muse_polish_japanese(self.server.polish_upstream, q, d)) if self.server.polish_upstream else None
                 outcome = reviewed_answer(self.server.review, turn, body, result, repeat, progress, polish=polisher)
@@ -1522,7 +1559,7 @@ class Handler(BaseHTTPRequestHandler):
                 notify(f"ツール呼び出し {count}件を OpenCode に送信" if count else "回答を受信")
             choice = result["choices"][0]
             print("route=%s review=%s answer=%s fast=%d inputs=%d tools=%d finish=%s elapsed=%.2fs" % (
-                "memory" if memory else "muse", mode, outcome, bool(fast or selected), len(body["messages"]),
+                route, mode, outcome, bool(fast or selected), len(body["messages"]),
                 len(body.get("tools", [])), choice["finish_reason"], time.monotonic() - start), flush=True)
         except (OSError, ValueError, http.client.HTTPException, TypeError, IndexError, KeyError,
                 RecursionError, AttributeError, subprocess.SubprocessError) as exc:
@@ -1548,6 +1585,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     progress = False
     review = None
     answers = False
+    auto_route = False
     edit_tools = False
     compact_edits = False
     code_tasks = False
@@ -1571,6 +1609,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     rank_rerank_lock = None
 
     def __init__(self, *args, **kwargs):
+        self.attempts = auto_route.Attempts()
         self.rank_receipts = RankReceipts()
         super().__init__(*args, **kwargs)
 
@@ -1605,6 +1644,8 @@ def main():
             )
         server.answers = os.environ.get("MIO_ANSWER_REVIEW") == "1"
         require(not server.answers or server.review is not None)
+        server.auto_route = os.environ.get("MIO_AUTO_ROUTE") == "1"
+        require(not server.auto_route or server.answers)
         server.adaptive = os.environ.get("MIO_FLEX_WSS") == "1"
         require(not server.adaptive or server.answers)
         if os.environ.get("MIO_ENGRAMER_SHADOW") == "1" and server.answers:
