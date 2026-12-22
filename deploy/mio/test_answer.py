@@ -155,6 +155,26 @@ class Decisions(unittest.TestCase):
         self.assertIn("活用", self.repeat.call_args.args[0]["messages"][-1]["content"])
         self.repeat.assert_called_once()
 
+    def test_unrequested_multiplier_does_not_replace_a_qualitative_comparison(self):
+        q = "前の回答でどちらが長い？誤りがあれば直して。"
+        text = "前者が数百倍長いです。"
+        self.turn = Turn(q, previous_reply="前者が長いです。")
+        self.repeat.return_value = response("前者のほうが長いです。")
+        self.assertEqual(self.apply(response(text)), "revised-keep")
+        self.assertIn("倍率", self.repeat.call_args.args[0]["messages"][-1]["content"])
+        for turn in (Turn(q, previous_reply=text), Turn("何倍？" + q, previous_reply="前者です。"),
+                     Turn(q, tool="written", previous_reply="前者です。")):
+            self.assertIsNone(answer.prose_issue(turn, text))
+        self.assertIsNone(answer.prose_issue(self.turn, "「数百倍」は未確認です。"))
+
+    def test_local_word_choice_protects_literal_and_language_requests(self):
+        jp = Turn("友人を誘う一言を考えて。")
+        self.assertEqual(answer.prose_issue(jp, "空が clear なら行こう。"), "LANGUAGE")
+        self.assertIsNone(answer.prose_issue(Turn("英語で一言を考えて。"), "空が clear なら行こう。"))
+        self.assertIsNone(answer.prose_issue(jp, "「空が clear なら行こう」と言われた。"))
+        self.assertEqual(answer.prose_issue(Turn("蒸発の理由は？"), "水蒸になる。"), "FLUENCY")
+        self.assertIsNone(answer.prose_issue(Turn("蒸発の理由は？"), "水蒸気になる。"))
+
     def test_short_corrections_only_ask_for_units_when_comparing_quantities(self):
         for question, units in (("前の説明の誤字を一文で訂正して。", False),
                                 ("さっきの説明に誤りがあれば直して。", False),
@@ -216,8 +236,9 @@ class Decisions(unittest.TestCase):
         self.assertNotIn("倍率", body["messages"][-1]["content"])
         self.assertNotIn("回答の構成", rows[-1]["content"])
         self.assertEqual(answer.prose_issue(self.turn, "途中で切れた回答"), "SENTENCES")
+        self.assertEqual(answer.prose_issue(self.turn, "先の説明は逆でした。"), "PRECISION")
         self.team.vote.side_effect = [1, 0]
-        result = response("先の説明は逆でした。")
+        result = response("温度が下がったためです。")
         self.repeat.return_value = response("先の説明は逆で、温度が下がったためです。")
         self.assertEqual(self.apply(result), "revised-keep")
         self.assertIn("理由を落とし", self.team.vote.call_args.args[0]["prompt"])

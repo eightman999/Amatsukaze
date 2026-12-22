@@ -38,7 +38,7 @@ _AWKWARD = re.compile(
 _MALFORMED = re.compile(
     r"[うくぐすつぬぶむるい]ンの(?:は|が|で|を|に)"
     r"|(?:進る|進ります|進れば|進らない|散られやす|散られにく)"
-    r"|所需の時間"
+    r"|所需の時間|水蒸(?:け|[にはがをで])"
     r"|(?<!\d)\d{1,12}([ァ-ヶーa-zA-Z]{1,12})の\d{1,12}\1の(?:方|ほう)が(?:長|短|重|軽|大き|小さ)")
 _LITERAL = re.compile(r"原文|そのまま|引用|転記|逐語|復唱|その通りに|一字一句|表記を変えず|"
                       r"中国語|繁体字|簡体字|詩歌|短歌|例文|誤用|誤字|表記例|誤った例")
@@ -85,13 +85,24 @@ def prose_issue(turn, draft):
     explaining = _EXPLANATION.search(turn.question) or _CORRECTION.search(turn.question)
     if editable_prose(turn):
         plain = _QUOTED.sub(" ", prose)
+        if ("一言を考えて" in turn.question and not re.search(r"[a-zA-Z]|英語|英文|外国語", turn.question)
+                and re.search(r"(?<=[ぁ-ん一-龥])\s+[a-z]{3,}\s+(?=[ぁ-ん一-龥])", plain)):
+            return "LANGUAGE"
         if _AWKWARD.search(plain) or (explaining and any(
                 m.group() not in turn.question for m in _MALFORMED.finditer(plain))):
             return "FLUENCY"
+        if (correction_only(turn) and re.search(r"大小|どちらが|どっちが", turn.question)
+                and not re.search(r"倍|比率|比で|桁|数値|程度|どの|どれ|計算|具体|数量|詳し|概算|\d", turn.question)
+                and "倍" not in turn.previous_reply
+                and re.search(r"(?:数|[一二三四五六七八九十百千万億兆\d])倍", plain)):
+            return "SCALE"
     if sentence_mismatch(turn.question, draft):
         return "SENTENCES"
-    if causal_rewrite(turn) and not draft.rstrip().endswith("。"):
-        return "SENTENCES"
+    if causal_rewrite(turn):
+        if not draft.rstrip().endswith("。"):
+            return "SENTENCES"
+        if not re.search(r"ので|から|ため|ことで|によって|により|おかげ|せいで|ほど|につれ|理由|原因|結果", prose):
+            return "PRECISION"
     if explaining:
         for sentence in re.split(r"[。！？\n]", prose):
             if (_EXCLUSIVE.search(sentence) and not _QUALIFIED.search(sentence)
@@ -546,6 +557,9 @@ def prepare_explanation(turn, body):
         guide += "直前の回答と指摘の両方を点検し、誤りがあれば訂正する。"
     if causal_rewrite(turn):
         guide = REWRITE_GUIDANCE
+        if "大小関係" in q:
+            guide += ("最初に質問で比べた二つの対象を名指しして、どちらが大きいかを明言し、"
+                      "次に現象の理由を述べてください。別の比較で代用しないでください。")
     elif correction_only(turn):
         guide = ("前の回答と今回の指摘の両方を点検し、誤りがあれば訂正し、正しければ根拠を簡潔に示してください。"
                  "前置きを省き、指定の文数を守ってください。")
