@@ -131,6 +131,41 @@ class Decisions(unittest.TestCase):
                 self.assertEqual(bool(turn.previous_reply), check)
                 self.assertEqual(answer.correction_only(turn), direct)
 
+    def test_one_sentence_causal_correction_keeps_both_requirements(self):
+        self.turn = Turn("今の説明は正しい？その理由を一文で言い直して。")
+        rows = [USER, dict(role="assistant", content="前の主張。"), dict(USER, content=self.turn.question)]
+        body = answer.prepare_explanation(self.turn, dict(REQUEST, messages=rows))
+        self.assertIn(answer.REWRITE_GUIDANCE, body["messages"][-1]["content"])
+        self.assertNotIn("回答の構成", rows[-1]["content"])
+        self.assertEqual(answer.prose_issue(self.turn, "途中で切れた回答"), "SENTENCES")
+        self.team.vote.side_effect = [1, 0]
+        result = response("先の説明は逆でした。")
+        self.repeat.return_value = response("先の説明は逆で、温度が下がったためです。")
+        self.assertEqual(self.apply(result), "revised-keep")
+        self.assertIn("理由を落とし", self.team.vote.call_args.args[0]["prompt"])
+        self.assertIn(answer.REWRITE_GUIDANCE, self.repeat.call_args.args[0]["messages"][-1]["content"])
+
+    def test_constrained_generation_has_a_narrow_scope_and_respects_client_limit(self):
+        question = "前の回答は正しい？理由を一文で言い直して。"
+        for turn in (Turn(question), Turn(question, "recall", ROW), Turn(question, tool="log"),
+                     Turn(question.replace("一文", "二文"), previous_reply="a"),
+                     Turn(question.replace("理由を", "要点を"), previous_reply="a"),
+                     Turn(question.replace("理由を", "理由を先に"), previous_reply="a"),
+                     Turn(question.replace("言い直して", "説明して"), previous_reply="a"),
+                     Turn("英語で" + question, previous_reply="a"),
+                     Turn("句読点なしで" + question, previous_reply="a")):
+            params = {"n_predict": 500}
+            answer.constrain_rewrite(turn, params)
+            self.assertEqual(params, {"n_predict": 500})
+        for limit in (64, 4096):
+            params = {"n_predict": limit}
+            answer.constrain_rewrite(Turn(question, previous_reply="a"), params)
+            self.assertIn("ため", params["grammar"])
+            self.assertEqual(params["n_predict"], min(limit, 384))
+        for params in ({}, {"n_predict": -1}):
+            answer.constrain_rewrite(Turn(question, previous_reply="a"), params)
+            self.assertEqual(params["n_predict"], 384)
+
     def test_unsupported_repair_abstains_once_without_showing_failed_draft(self):
         self.turn = Turn("一文で言い直して。")
         result = response("不採用。二文。")

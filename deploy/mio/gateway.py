@@ -1181,6 +1181,8 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
             reason = "根拠のない過去の発言や作業完了を断定しない。"
         else:
             reason = "依頼に直接答え、誤りがないか確かめてください。"
+        if answer.causal_rewrite(turn):
+            reason += answer.REWRITE_GUIDANCE
         correction = dict(body, messages=body["messages"] + [
             {"role":"user", "content":"回答を再確認してください。" + reason + "追加のツールは使えません。"}],
                           stream=False)
@@ -1396,6 +1398,7 @@ class Handler(BaseHTTPRequestHandler):
                     template = (multi_tools.answer_input(body, repair=True) if turn.outputs else
                                 dict(body, messages=params["messages"]))
                     text_params = with_retry(template, failure)
+                    answer.constrain_rewrite(turn, text_params)
                     retry.request("POST", "/completion", dump(text_params), {"Content-Type": "application/json"})
                     response = wait(retry)
                     require(response.status == 200)
@@ -1532,6 +1535,7 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         template = multi_tools.answer_input(body) if turn.outputs else body
                         fast = render_text(self.server.upstream, template, dual_slot=self.server.dual_slot)
+                        answer.constrain_rewrite(turn, fast)
                     except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError):
                         if turn.outputs:
                             raise
