@@ -208,7 +208,7 @@ def local_prose(body, turn):
                  r"予定|予約|日程|カレンダー|スケジュール|会議|メール|受信|添付|連絡先|通知|直近|ニュース|残高", q):
         return body
     messages = rows[2:]
-    if not answer.causal_rewrite(turn):
+    if not (answer.causal_rewrite(turn) or answer.comparison_check(turn)):
         # An explicit request for a line of dialogue or explanation for a
         # specified audience. "Local only" by itself does not exclude tools.
         if not re.fullmatch(r"ローカル(?:のみ|だけ)で、[ぁ-んァ-ヶ一-龥々ー]{4,120}"

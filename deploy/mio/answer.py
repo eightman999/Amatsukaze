@@ -75,6 +75,17 @@ def sentence_mismatch(question, draft):
     return actual > count if "文以内" in question else actual != count
 
 
+def comparison_check(turn):
+    """A follow-up checking which quantity is larger, not a request to explain why."""
+    q = turn.question
+    return (correction_only(turn) and editable_prose(turn)
+            and bool(re.search(r"誤りがあれば直して(?:ください)?[。！! ]*$", q))
+            and bool(re.search(r"(?:どちら|どっち|の方|のほう)が(?:[^、。！？\n]{1,16}より)?"
+                               r"(?:大きい|小さい|長い|短い|高い|低い|多い|少ない|重い|軽い)", q))
+            and not re.search(r"なぜ|どうして|理由|根拠|詳し|説明して|計算|倍|比率|桁|数値|数字|数で|何|"
+                              r"具体|概算|程度|どれ[くぐ]らい|どの[くぐ]らい|いくつ|いくら|差も|差を", q))
+
+
 def prose_issue(turn, draft):
     if (turn.mode != "direct" or turn.record or turn.tool is not None or turn.outputs
             or turn.task or turn.mekiki is not None or not _JP_KANA.search(turn.question)):
@@ -560,6 +571,10 @@ def prepare_explanation(turn, body):
         if "大小関係" in q:
             guide += ("最初に質問で比べた二つの対象を名指しして、どちらが大きいかを明言し、"
                       "次に現象の理由を述べてください。別の比較で代用しないでください。")
+    elif comparison_check(turn):
+        guide = ("大小関係だけに絞り、二つの対象を明記して短く答えてください。"
+                 "単位が違うときはそろえ、正しければ根拠を示し、誤りがあれば訂正してください。"
+                 "指定の文数を守り、求められていない概算値や前の話題の解説は省いてください。")
     elif correction_only(turn):
         guide = ("前の回答と今回の指摘の両方を点検し、誤りがあれば訂正し、正しければ根拠を簡潔に示してください。"
                  "前置きを省き、指定の文数を守ってください。")
