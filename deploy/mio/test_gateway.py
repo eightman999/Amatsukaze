@@ -54,6 +54,22 @@ def draft(calls):
 
 
 class Protocol(unittest.TestCase):
+    @patch("gateway.Local")
+    def test_qwen4_prefilled_thinking_tag_is_closed_once(self, local):
+        response = local.return_value.getresponse.return_value
+        response.status = 200
+        assistant = "history<|im_start|>assistant"
+        for suffix in ("", "\n", "\n<think>", "\n<think>\n"):
+            response.read.return_value = gateway.dump({"prompt": assistant + suffix})
+            params = gateway.render_text("test", {"max_tokens": 42}, dual_slot=True)
+            self.assertEqual(params["prompt"], assistant + "\n<think>\n\n</think>\n")
+            self.assertEqual(params["id_slot"], 0)
+            self.assertEqual(params["n_predict"], 42)
+        for invalid in ("<think>", assistant + "\n<think>private", "<|im_start|>user\n<think>"):
+            response.read.return_value = gateway.dump({"prompt": invalid})
+            with self.assertRaises(gateway.UnsupportedTemplate):
+                gateway.render_text("test", {"max_tokens": 42})
+
     def test_tool_round_trip(self):
         body, memory = gateway.prepare(dict(REQUEST, messages=[
             {"role": "system", "content": "client instructions"}, USER, ASSISTANT, RESULT]), None)
@@ -367,6 +383,43 @@ class HTTP(unittest.TestCase):
                      None if data is None else json.dumps(data), {"Authorization": "Bearer " + token})
         res = conn.getresponse()
         return res.status, json.loads(res.read())
+
+    @patch("gateway.answer.decide", side_effect=[("retry", "PRECISION"), ("keep", "")])
+    def test_local_correction_qwen4_template_rechecks_text_once(self, decide):
+        self.server.answers = self.server.stable_prefix = self.server.dual_slot = True
+        self.server.review = MagicMock()
+        self.server.review.review.return_value = ("", "direct")
+        prior = dict(role="assistant", content="Bのほうが長い。")
+        question = dict(USER, content="今の説明の大小関係を一文で言い直して。")
+        req = dict(REQUEST, messages=[SYSTEM, USER, prior, question])
+        client = MagicMock()
+        response = client.getresponse.return_value
+        response.status = 200
+        template = gateway.dump({"prompt": "input<|im_start|>assistant\n<think>"})
+        def completion(value):
+            return gateway.dump(dict(content=value, stop=True, stop_type="eos",
+                                     tokens_evaluated=64, tokens_predicted=8, truncated=False))
+        response.read.side_effect = [template, completion("未採用。"), template, completion("Aのほうが長い。")]
+        conn = gateway.Local("localhost", timeout=3)
+        self.addCleanup(conn.close)
+        conn.path = self.path
+        with patch("gateway.Local", return_value=client):
+            conn.request("POST", gateway.CHAT, gateway.dump(req),
+                         {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
+            res = conn.getresponse()
+            self.assertEqual(res.status, 200)
+            choice = json.loads(res.read())["choices"][0]
+        self.assertEqual(choice["message"], dict(role="assistant", content="Aのほうが長い。"))
+        self.assertEqual(decide.call_count, 2)
+        self.assertEqual(decide.call_args.args[1].previous_reply, prior["content"])
+        calls = client.request.call_args_list
+        self.assertEqual([c.args[1] for c in calls], ["/apply-template", "/completion"] * 2)
+        for call in calls[1::2]:
+            payload = json.loads(call.args[2])
+            self.assertNotIn("tools", payload)
+            self.assertEqual(payload["id_slot"], 0)
+            self.assertEqual(payload["prompt"].count("<think>"), 1)
+        self.assertNotIn("未採用", json.dumps(json.loads(calls[2].args[2]), ensure_ascii=False))
 
     @patch("gateway.answer.decide", return_value=("keep", ""))
     def test_auto_route_single_user_after_local_review(self, decide):

@@ -8,11 +8,11 @@ import read_tools
 
 
 _IMPLEMENT = re.compile(
-    r"実装|リファクタ|修正して|直して|改修して|機能を?追加|"
+    r"実装|リファクタ|修正して|(?<!言い)(?<!いい)(?<!書き)(?<!見)直して|改修して|機能を?追加|"
     r"(?:関数|メソッド|テスト|クラス|コード|処理).{0,48}(?:追加|作成|作って|書いて|変更)"
     r"|\b(?:implement|refactor|fix|add (?:a |an )?(?:function|method|test|feature|support))\b", re.I)
 _EXCLUDE = re.compile(
-    r"スキル|調査だけ|説明|相談|禁止|しない|しなくて|不要|やめて|場合だけ|の前に|実装せず|しては|"
+    r"スキル|調査だけ|説明|(?:前|直前|先ほど|今)の(?:回答|返答|発言)|相談|禁止|しない|しなくて|不要|やめて|場合だけ|の前に|実装せず|しては|"
     r"\b(?:skills?|mcp|mekiki|babelea|do not|don't|without editing|before editing|explain)\b", re.I)
 _ENTRY = re.compile(r"<id>([^<>]+)</id>\n    <name>([^<>]+)</name>\n    <description>([^<>]+)</description>")
 _TERM = re.compile(r"[a-z][a-z0-9-]{3,}|[ァ-ヶー]{4,}|[一-龥]{3,}")

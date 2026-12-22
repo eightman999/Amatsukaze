@@ -90,6 +90,57 @@ class Decisions(unittest.TestCase):
         self.assertEqual(self.apply(response("こんにちは。どうも。")), "abstain")
         self.repeat.assert_called_once()
 
+    def test_comparison_rechecks_prior_claim_without_using_it_as_evidence(self):
+        self.turn = Turn("どちらが大きい？誤りがあれば一文で訂正して。")
+        prior = "Aの方が大きい。" + "あ" * 700
+        rows = [dict(USER, content="大きさは？"), dict(role="assistant", content=prior),
+                dict(USER, content=self.turn.question)]
+        prepared = answer.prepare_explanation(self.turn, dict(REQUEST, messages=rows))
+        self.assertIn("大小", prepared["messages"][-1]["content"])
+        self.assertEqual(rows[-1]["content"], self.turn.question)
+        self.assertLess(len(self.turn.previous_reply), len(prior))
+        self.team.vote.side_effect = [1, 0]
+        result = response("Bの方が大きく、前の回答は正しい。")
+        self.repeat.return_value = response("先ほどは逆で、Bの方が大きいです。")
+        self.assertEqual(self.apply(result), "revised-keep")
+        prompt = self.team.vote.call_args_list[0].args[0]["prompt"]
+        self.assertIn("Aの方が大きい", prompt)
+        self.assertIn('"資料":""', prompt)
+        self.assertNotIn("Aの方が大きい", str(self.progress))
+
+    def test_local_guidance_excludes_tool_history_memory_and_unrelated_turns(self):
+        q = "前の説明は正しい？"
+        for turn in (Turn(q, "recall", ROW), Turn(q, tool="result"),
+                     Turn("コードの誤りを直して。"), Turn("挨拶しよう")):
+            self.assertIs(answer.prepare_explanation(turn, REQUEST), REQUEST)
+        turn = Turn(q)
+        rows = [USER, ASSISTANT, RESULT, dict(role="assistant", content="previous tool summary"),
+                dict(USER, content=q)]
+        answer.prepare_explanation(turn, dict(REQUEST, messages=rows))
+        self.assertIsNone(turn.previous_reply)
+
+    def test_text_only_repair_requires_a_plain_followup(self):
+        for q, check, direct in (("正しいデータ形式は？", False, False),
+                                 ("言い換えの意味は？", False, False),
+                                 ("さっきの説明を一文で言い直して。", True, True),
+                                 ("さっきの説明を検索してから訂正して。", True, False)):
+            with self.subTest(question=q):
+                turn = Turn(q)
+                rows = [USER, dict(role="assistant", content="earlier"), dict(USER, content=q)]
+                answer.prepare_explanation(turn, dict(REQUEST, messages=rows))
+                self.assertEqual(bool(turn.previous_reply), check)
+                self.assertEqual(answer.correction_only(turn), direct)
+
+    def test_unsupported_repair_abstains_once_without_showing_failed_draft(self):
+        self.turn = Turn("一文で言い直して。")
+        result = response("不採用。二文。")
+        self.repeat.side_effect = gateway.UnsupportedTemplate("unsupported assistant template")
+        self.assertEqual(self.apply(result), "abstain")
+        self.repeat.assert_called_once()
+        self.assertNotIn("不採用", str(result))
+        self.assertEqual(result["choices"][0]["finish_reason"], "stop")
+        self.assertNotIn("tools", self.repeat.call_args.args[0])
+
 
     def test_unsupported_claim_repaired_once_without_tools_or_memory(self):
         self.assess.side_effect = [BLOCK, OK]
