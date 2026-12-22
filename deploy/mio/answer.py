@@ -101,7 +101,7 @@ def prose_issue(turn, draft):
     if causal_rewrite(turn):
         if not draft.rstrip().endswith("。"):
             return "SENTENCES"
-        if not re.search(r"ので|から|ため|ことで|によって|により|おかげ|せいで|ほど|につれ", prose):
+        if not re.search(r"ので|から|ため|ことで|によって|により|おかげ|せいで|ほど|につれ|理由|原因|結果", prose):
             return "PRECISION"
     if explaining:
         for sentence in re.split(r"[。！？\n]", prose):

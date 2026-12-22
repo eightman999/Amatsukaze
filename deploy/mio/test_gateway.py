@@ -223,6 +223,9 @@ class Prefix(unittest.TestCase):
                         ("ローカルのみで、氷が浮く理由を説明して。", False),
                         ("ローカルだけで、資料を小学生にもわかるように解説して。", False),
                         ("ローカルだけで、天気予報を伝える一言を考えて。", False),
+                        ("ローカルのみで、明日の予定を子どもにもわかるように説明して。", False),
+                        ("ローカルのみで、会議の延期理由を子どもにもわかるように説明して。", False),
+                        ("ローカルだけで、昨夜の出来事を子どもにもわかるように説明して。", False),
                         ("ローカルだけで、今日の天気が崩れた理由を説明して。", False),
                         ("ローカルのみで、使えるツールの一覧を説明して。", False),
                         ("ローカルのみで、エラーの理由を説明して。", False),
@@ -466,6 +469,15 @@ class HTTP(unittest.TestCase):
             self.assertEqual(payload["prompt"].count("<think>"), 1)
         self.assertNotIn("未採用", json.dumps(json.loads(calls[2].args[2]), ensure_ascii=False))
 
+    def test_only_retry_rejected_effort(self):
+        for status, data, retry in ((400, b"unsupported reasoning_effort", True),
+                                    (400, b"invalid context length", False),
+                                    (400, b"unsupported template", False),
+                                    (500, b"unsupported reasoning_effort", False)):
+            reply = MagicMock(status=status)
+            reply.read.return_value = data
+            self.assertEqual(gateway.unsupported_effort(reply), retry)
+
     @patch("gateway.answer.decide", side_effect=[("retry", "PRECISION"), ("keep", "")])
     def test_local_causal_chat_keeps_retry_text_only_on_unsupported_effort(self, decide):
         self.server.answers = self.server.stable_prefix = self.server.dual_slot = True
@@ -476,6 +488,7 @@ class HTTP(unittest.TestCase):
         req = dict(REQUEST, messages=[SYSTEM, USER, prior, q])
         client = MagicMock()
         first, draft_reply, template, final = [MagicMock(status=s) for s in (400, 200, 200, 200)]
+        first.read.return_value = b'{"error":{"message":"reasoning_strength high is not supported"}}'
         draft_reply.read.return_value = gateway.dump({"choices": [{
             "message": {"content": "未採用。", "reasoning_content": "internal"}, "finish_reason": "stop"}]})
         template.read.return_value = gateway.dump({"prompt": "input<|im_start|>assistant\n<think>"})

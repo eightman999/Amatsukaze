@@ -198,13 +198,14 @@ def local_prose(body, turn):
     rows = body["messages"]
     if (not answer.editable_prose(turn) or len(rows) < 3 or body["max_tokens"] < 512
             or body.get("tool_choice", "auto") != "auto" or not body.get("tools")
-            or rows[0]["role"] != "system" or rows[1]["role"] != "system"
+            or rows[0]["role"] != "system" or rows[1]["role"] != "system" or rows[-1]["role"] != "user"
             or any(r["role"] not in ("user", "assistant") or r.get("tool_calls") for r in rows[2:])):
         return body
     q = turn.question
     if re.search(r"作業|最新|実行|操作|設定|環境|調べ|検索|参照|この(?:処理|問題|結果)|現在|更新|保存|確認|表示|読[みむん]|"
                  r"今日|天気|予報|時刻|リポジトリ|テスト|ログ|エラー|スキル|コマンド|取得|送信|端末|アプリ|データ|"
-                 r"一覧|プロジェクト|サーバ|過去|履歴|記憶|前回|資料|装置|パソコン|フォルダ|画面|記録|削除|修正", q):
+                 r"一覧|プロジェクト|サーバ|過去|履歴|記憶|前回|資料|装置|パソコン|フォルダ|画面|記録|削除|修正|"
+                 r"予定|予約|日程|カレンダー|スケジュール|会議|メール|受信|添付|連絡先|通知|直近|ニュース|残高", q):
         return body
     messages = rows[2:]
     if not answer.causal_rewrite(turn):
@@ -212,6 +213,8 @@ def local_prose(body, turn):
         # specified audience. "Local only" by itself does not exclude tools.
         if not re.fullmatch(r"ローカル(?:のみ|だけ)で、[ぁ-んァ-ヶ一-龥々ー]{4,120}"
                             r"(?:一言を考えて|(?:わかる|分かる|伝わる)ように(?:[一二三]文で)?(?:説明|解説)して)。?", q):
+            return body
+        if not re.search(r"一言を考えて|なぜ|どうして|理由|仕組み|原理|現象", q):
             return body
         note = ("自然な日本語の一言だけを返してください。依頼にない状況を事実として付け足さないでください。"
                 if "一言を考えて" in q else
@@ -226,6 +229,15 @@ def local_prose(body, turn):
     for key in ("tools", "tool_choice", "parallel_tool_calls"):
         out.pop(key, None)
     return out
+
+
+def unsupported_effort(reply):
+    """Retry a rejected reasoning setting, never a generic request failure."""
+    if reply.status != 400:
+        return False
+    error = reply.read(4096).lower()
+    return bool(re.search(rb"reasoning[_ -](?:strength|effort)", error) and
+                re.search(rb"unsupported|not supported|invalid|unknown|not allowed", error))
 
 
 def stable_prefix(body, turn):
@@ -1619,13 +1631,14 @@ class Handler(BaseHTTPRequestHandler):
                 client.request("POST", "/completion" if fast else CHAT, dump(upstream_payload),
                                {"Content-Type": "application/json"})
                 reply = wait(client)
-                if not fast and reply.status == 400 and body.get("reasoning_effort") == "high":
+                if prose_chat and body.get("reasoning_effort") == "high" and unsupported_effort(reply):
                     # Some local templates accept only the existing low setting.
                     # No completion was started. Preserve the same tool boundary.
                     reply.close()
                     client.close()
-                    body = dict(body, reasoning_effort="low", chat_template_kwargs={"reasoning_strength": "low"})
-                    client.request("POST", CHAT, dump(dict(body, id_slot=0)), {"Content-Type": "application/json"})
+                    lower = dict(reasoning_effort="low", chat_template_kwargs={"reasoning_strength": "low"})
+                    body = dict(body, **lower)
+                    client.request("POST", CHAT, dump(dict(upstream_payload, **lower)), {"Content-Type": "application/json"})
                     reply = wait(client)
                 if reply.status != 200:
                     raise ValueError("upstream")
