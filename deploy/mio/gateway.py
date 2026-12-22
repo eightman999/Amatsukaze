@@ -1387,11 +1387,15 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 retry.close()
 
-        def wait(connection):
+        def wait(connection, *, since=start):
             if stream:
-                while not poll.select([connection.sock], [], [], 10)[0]:
-                    if time.monotonic() - start >= connection.timeout:
+                deadline = since + connection.timeout
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
                         raise TimeoutError()
+                    if poll.select([connection.sock], [], [], min(10, remaining))[0]:
+                        break
                     if show:
                         notify("応答待ち")
                     else:
@@ -1413,8 +1417,9 @@ class Handler(BaseHTTPRequestHandler):
                 progress("外部推論 · 今回の質問だけをルーターへ送信")
                 query = auto_route.payload(turn.question, body["max_tokens"])
                 with closing(http.client.HTTPConnection("127.0.0.1", 18763, timeout=40)) as router:
+                    dispatched = time.monotonic()
                     router.request("POST", CHAT, dump(query), {"Content-Type": "application/json"})
-                    reply = wait(router)
+                    reply = wait(router, since=dispatched)
                     require(reply.status == 200)
                     data = loads(reply.read(MAX_BODY))
                 tier, model = auto_route.verified(data)

@@ -374,8 +374,23 @@ class HTTP(unittest.TestCase):
         self.server.answers = self.server.auto_route = self.server.progress = True
         self.server.review = MagicMock()
         self.server.review.review.return_value = ("", "direct")
-        self.server.review.vote.return_value = 1
-        router = MagicMock()
+        # The local ballot used 41s, then the router used another 10s.
+        # Only time after dispatch counts against the router timeout.
+        clock = MagicMock()
+        clock.time.return_value = 100
+        clock.monotonic.return_value = 0
+
+        def slow_ballot(_):
+            clock.monotonic.return_value = 41
+            return 1
+
+        def wait_once(*_):
+            ready = clock.monotonic.return_value == 51
+            clock.monotonic.return_value = 51
+            return ([1] if ready else [], [], [])
+
+        self.server.review.vote.side_effect = slow_ballot
+        router = MagicMock(timeout=40)
         res = router.getresponse.return_value
         res.status = 200
         res.read.return_value = gateway.dump({
@@ -391,7 +406,7 @@ class HTTP(unittest.TestCase):
         conn.path = self.path
         self.addCleanup(conn.close)
         with patch("gateway.http.client.HTTPConnection", return_value=router) as client, patch(
-                "gateway.poll.select", return_value=([1], [], [])):
+                "gateway.poll.select", side_effect=wait_once), patch("gateway.time", clock):
             conn.request("POST", gateway.CHAT, gateway.dump(req),
                          {"Authorization": "Bearer test-token", "X-OpenCode-Session-ID": "fixture"})
             response = conn.getresponse()
@@ -403,6 +418,7 @@ class HTTP(unittest.TestCase):
         self.assertEqual((method, path), ("POST", gateway.CHAT))
         self.assertEqual(json.loads(data), {"model": "kamimusuhi", "max_tokens": 99,
                          "messages": [dict(USER, content=question)], "stream": False})
+        self.assertIn("応答待ち", sse)
         self.assertIn("example / general", sse)
         self.assertIn("verified text", sse)
         self.assertTrue(sse.endswith("data: [DONE]\n\n"))
