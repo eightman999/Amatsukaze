@@ -33,6 +33,7 @@ mod remote;
 mod retrieval;
 mod review;
 mod rpc;
+mod sakiyomi;
 mod support;
 mod tokens;
 mod train;

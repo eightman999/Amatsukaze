@@ -10,12 +10,23 @@ default-run = "amatsukaze"
 [[bin]]
 name = "amatsukaze"
 path = "src/main.rs"
+required-features = ["terminal"]
+
+[[bin]]
+name = "amatsukaze-api"
+path = "src/individual/main.rs"
+required-features = ["resident-api"]
 
 [features]
+default = ["terminal"]
+terminal = ["kamimusuhi-local/browser"]
+resident-api = ["dep:kamimusuhi-core", "dep:kamimusuhi-runtime"]
 # The shared terminal, server and remote client do not need the Apple worker.
 mac-native = []
 
 [dependencies]
+kamimusuhi-core = { workspace = true, optional = true }
+kamimusuhi-runtime = { path = "../kamimusuhi-runtime", optional = true }
 kamimusuhi-statements.workspace = true
 proc-macro2 = {version="1", features=["span-locations"]}
 syn = {version="2", features=["full","visit"]}

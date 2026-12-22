@@ -7,6 +7,7 @@ use std::{
     process::Child,
     time::Duration,
 };
+#[cfg(feature = "browser")]
 pub mod browser;
 pub mod wire;
 

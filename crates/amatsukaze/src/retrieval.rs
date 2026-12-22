@@ -247,6 +247,21 @@ impl Head {
         1. / (1. + (-z.clamp(-35., 35.)).exp())
     }
     pub fn choose(&self, q: &str, texts: &[&str], rows: &[Row]) -> Result<Decision> {
+        self.choose_with(q, texts, rows, None)
+    }
+    pub fn choose_with(
+        &self,
+        q: &str,
+        texts: &[&str],
+        rows: &[Row],
+        lexical: Option<&[f64]>,
+    ) -> Result<Decision> {
+        ensure!(
+            lexical.is_none_or(
+                |v| v.len() == texts.len() && v.iter().all(|x| x.is_finite() && *x >= 0.)
+            ),
+            "invalid lexical scores"
+        );
         ensure!(
             texts.len() == rows.len() && rows.iter().flatten().all(|x| x.is_finite()),
             "invalid matrix"
@@ -274,7 +289,13 @@ impl Head {
         if self.guard && !supports(q, texts[i]) {
             return Ok(Decision::none("different_attribute", s, gap));
         }
-        if s < self.minimum {
+        // Keep the original margin as a veto. Lexical agreement cannot
+        // resolve a close race, an attribute conflict or competing versions.
+        let confidence = match lexical {
+            Some(scores) if gap >= self.margin => crate::sakiyomi::corroborate(scores, i, s),
+            _ => s,
+        };
+        if confidence < self.minimum {
             return Ok(Decision::none("low_support", s, gap));
         }
         let name = key(texts[i]);
@@ -285,8 +306,12 @@ impl Head {
         }
         Ok(Decision {
             chosen: Some(i),
-            reason: "grounded",
-            confidence: s,
+            reason: if confidence > s {
+                "grounded_sakiyomi"
+            } else {
+                "grounded"
+            },
+            confidence,
             margin: gap,
             order,
         })
@@ -298,7 +323,11 @@ impl Head {
         }
         let vectors = encode(m, &texts)?;
         let rows = matrix(m, q, &texts, &vectors)?;
-        let mut result = self.choose(q, &texts, &rows)?;
+        let lexical = match &m.sakiyomi {
+            Some(engine) => engine.scores(q, &texts)?,
+            None => None,
+        };
+        let mut result = self.choose_with(q, &texts, &rows, lexical.as_deref())?;
         if result.chosen.is_some() {
             result.verify_pointer(m.pointer(&result.order, false)?);
         }

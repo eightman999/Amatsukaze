@@ -7,10 +7,20 @@ export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export CARGO_TARGET_DIR="$PWD/target"
 if [[ ${1:-} == --test ]]; then
     shift
-    exec cargo test --locked --offline -p kamimusuhi-statements -p amatsukaze "$@"
+    test_args=(-p kamimusuhi-statements -p amatsukaze)
+    if [[ $OSTYPE == darwin* || $OSTYPE == linux* ]]; then test_args+=(--features amatsukaze/resident-api); fi
+    exec cargo test --locked --offline "${test_args[@]}" "$@"
 fi
 build_args=(build --locked --quiet)
 packages=(-p amatsukaze --bin amatsukaze)
+if [[ ${1:-} == --resident-api ]]; then
+    shift
+    unset KAMIMUSUHI_LLM_PROVIDER KAMIMUSUHI_IDENTITY_DECLARATIONS KAMIMUSUHI_FUSION_SELECTOR TYPESAFE_BASE_URL TYPESAFE_DEFAULT_MODEL
+    api_features=resident-api
+    if [[ $OSTYPE == darwin* ]]; then api_features+=,mac-native; fi
+    cargo "${build_args[@]}" -p amatsukaze --no-default-features --features "$api_features" --bin amatsukaze-api
+    exec "$CARGO_TARGET_DIR/debug/amatsukaze-api" "$@"
+fi
 portable=false
 if [[ $OSTYPE != darwin* ]]; then portable=true; fi
 for arg in "$@"; do

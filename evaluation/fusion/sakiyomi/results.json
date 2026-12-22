@@ -1,0 +1,417 @@
+{
+  "metadata": {
+    "date": "2026-12-20",
+    "repository": "Amatsukaze",
+    "base_head": "7d86001 + local working changes",
+    "host": "Mac, Core ML, no writer, no remote, temporary residents",
+    "sakiyomi": {
+      "repo": "eightman999/sakiyomi",
+      "revision": "aee2018efbe4983597717ba772f35d824cc07729",
+      "sha256": "0ef003acea01032bbd40ee436591e50b60db7c27be2903473b8617ac61a14ffd"
+    },
+    "cli_sha256": "a1f68000ee70bb2474f27963401cf3ce47d4268c744d31ed3d5d4b119aa0fa25",
+    "fusion_head_sha256": "75b0f54b395fbb4057eabbbe6da0631bb55cb0351a9e7eb58a0d72eb578cddca",
+    "origin_equal_with_flag_off": true,
+    "synthetic": true,
+    "indices": "0-based in each split",
+    "test_count": 38,
+    "smoke": 66
+  },
+  "comparisons": {
+    "retrieval": {
+      "total": {
+        "baseline": {
+          "n": 216,
+          "correct": 188,
+          "exact": 67,
+          "paraphrase": 51,
+          "unknown": 70,
+          "wrong": 2,
+          "false_accept": 2,
+          "miss": 26,
+          "off_route": 0
+        },
+        "hybrid": {
+          "n": 216,
+          "correct": 189,
+          "exact": 67,
+          "paraphrase": 52,
+          "unknown": 70,
+          "wrong": 2,
+          "false_accept": 2,
+          "miss": 25,
+          "off_route": 0
+        },
+        "unconditional_max_bonus": {
+          "n": 216,
+          "correct": 193,
+          "exact": 67,
+          "paraphrase": 56,
+          "unknown": 70,
+          "wrong": 2,
+          "false_accept": 2,
+          "miss": 21,
+          "off_route": 0
+        }
+      },
+      "improved": 1,
+      "regressed": 0,
+      "changes": [
+        {
+          "split": "blind",
+          "index": 8,
+          "question": "プレゼン用スライドは全部で何ページ？",
+          "expected": "スライドの枚数は二十枚です。",
+          "before": "miss",
+          "after": "cited"
+        }
+      ],
+      "splits": {
+        "audit": {
+          "sha256": "8df93ad47961d9695941442a7c559eee44d7a0e7a05a51f680b54ce10fa97203",
+          "baseline": {
+            "n": 72,
+            "correct": 58,
+            "exact": 20,
+            "paraphrase": 16,
+            "unknown": 22,
+            "wrong": 2,
+            "miss": 12,
+            "off_route": 0,
+            "false_accept": 2
+          },
+          "hybrid": {
+            "n": 72,
+            "correct": 58,
+            "exact": 20,
+            "paraphrase": 16,
+            "unknown": 22,
+            "wrong": 2,
+            "miss": 12,
+            "off_route": 0,
+            "false_accept": 2
+          },
+          "unconditional_max_bonus": {
+            "n": 72,
+            "correct": 59,
+            "exact": 20,
+            "paraphrase": 17,
+            "unknown": 22,
+            "wrong": 2,
+            "miss": 11,
+            "off_route": 0,
+            "false_accept": 2
+          },
+          "hybrid_r0": {
+            "accepted_after_erasure": 0,
+            "order_disagreement": 0,
+            "reads": 45
+          }
+        },
+        "blind": {
+          "sha256": "5f0f924a4a60303120880a4c41269f1dc44254c3931c755cae7b092d7202dc2a",
+          "baseline": {
+            "n": 36,
+            "correct": 30,
+            "exact": 12,
+            "paraphrase": 6,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 6,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid": {
+            "n": 36,
+            "correct": 31,
+            "exact": 12,
+            "paraphrase": 7,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 5,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "unconditional_max_bonus": {
+            "n": 36,
+            "correct": 32,
+            "exact": 12,
+            "paraphrase": 8,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 4,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid_r0": {
+            "accepted_after_erasure": 0,
+            "order_disagreement": 0,
+            "reads": 22
+          }
+        },
+        "external": {
+          "sha256": "f0315469f37b5ab38b9f9f28d27bc5f7f34bcb83448c40f01567768f07f607fa",
+          "baseline": {
+            "n": 72,
+            "correct": 67,
+            "exact": 23,
+            "paraphrase": 20,
+            "unknown": 24,
+            "wrong": 0,
+            "miss": 5,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid": {
+            "n": 72,
+            "correct": 67,
+            "exact": 23,
+            "paraphrase": 20,
+            "unknown": 24,
+            "wrong": 0,
+            "miss": 5,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "unconditional_max_bonus": {
+            "n": 72,
+            "correct": 68,
+            "exact": 23,
+            "paraphrase": 21,
+            "unknown": 24,
+            "wrong": 0,
+            "miss": 4,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid_r0": {
+            "accepted_after_erasure": 0,
+            "order_disagreement": 0,
+            "reads": 44
+          }
+        },
+        "heldout": {
+          "sha256": "7be81e59424ea015bd89676828b3f20ac9b99276b648c2ae182f4567eb5c88fa",
+          "baseline": {
+            "n": 36,
+            "correct": 33,
+            "exact": 12,
+            "paraphrase": 9,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 3,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid": {
+            "n": 36,
+            "correct": 33,
+            "exact": 12,
+            "paraphrase": 9,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 3,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "unconditional_max_bonus": {
+            "n": 36,
+            "correct": 34,
+            "exact": 12,
+            "paraphrase": 10,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 2,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid_r0": {
+            "accepted_after_erasure": 0,
+            "order_disagreement": 0,
+            "reads": 22
+          }
+        }
+      }
+    },
+    "conversation": {
+      "total": {
+        "baseline": {
+          "n": 72,
+          "correct": 62,
+          "exact": 24,
+          "paraphrase": 14,
+          "unknown": 24,
+          "wrong": 0,
+          "false_accept": 0,
+          "miss": 10,
+          "off_route": 0
+        },
+        "hybrid": {
+          "n": 72,
+          "correct": 63,
+          "exact": 24,
+          "paraphrase": 15,
+          "unknown": 24,
+          "wrong": 0,
+          "false_accept": 0,
+          "miss": 9,
+          "off_route": 0
+        }
+      },
+      "improved": 1,
+      "regressed": 0,
+      "changes": [
+        {
+          "split": "blind",
+          "index": 8,
+          "question": "プレゼン用スライドは全部で何ページ？",
+          "expected": "スライドの枚数は二十枚です。",
+          "before": "miss",
+          "after": "cited"
+        }
+      ],
+      "splits": {
+        "blind": {
+          "sha256": "5f0f924a4a60303120880a4c41269f1dc44254c3931c755cae7b092d7202dc2a",
+          "baseline": {
+            "n": 36,
+            "correct": 30,
+            "exact": 12,
+            "paraphrase": 6,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 6,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid": {
+            "n": 36,
+            "correct": 31,
+            "exact": 12,
+            "paraphrase": 7,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 5,
+            "off_route": 0,
+            "false_accept": 0
+          }
+        },
+        "heldout": {
+          "sha256": "7be81e59424ea015bd89676828b3f20ac9b99276b648c2ae182f4567eb5c88fa",
+          "baseline": {
+            "n": 36,
+            "correct": 32,
+            "exact": 12,
+            "paraphrase": 8,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 4,
+            "off_route": 0,
+            "false_accept": 0
+          },
+          "hybrid": {
+            "n": 36,
+            "correct": 32,
+            "exact": 12,
+            "paraphrase": 8,
+            "unknown": 12,
+            "wrong": 0,
+            "miss": 4,
+            "off_route": 0,
+            "false_accept": 0
+          }
+        }
+      }
+    },
+    "additional": {
+      "total": {
+        "baseline": {
+          "n": 72,
+          "correct": 51,
+          "exact": 20,
+          "paraphrase": 12,
+          "unknown": 19,
+          "wrong": 5,
+          "false_accept": 5,
+          "miss": 16,
+          "off_route": 0
+        },
+        "hybrid": {
+          "n": 72,
+          "correct": 52,
+          "exact": 20,
+          "paraphrase": 13,
+          "unknown": 19,
+          "wrong": 5,
+          "false_accept": 5,
+          "miss": 15,
+          "off_route": 0
+        }
+      },
+      "improved": 1,
+      "regressed": 0,
+      "changes": [
+        {
+          "split": "everyday",
+          "index": 9,
+          "question": "木の鉢置きの背丈は何センチ？",
+          "expected": "木製の花台の高さは四十センチです。",
+          "before": "miss",
+          "after": "cited"
+        }
+      ],
+      "splits": {
+        "similar": {
+          "sha256": "53614333f59a6445a746aac71ffc138ade2bf8f12d4c0e6aac948c796269c077",
+          "baseline": {
+            "n": 36,
+            "correct": 27,
+            "exact": 8,
+            "paraphrase": 8,
+            "unknown": 11,
+            "wrong": 1,
+            "miss": 8,
+            "off_route": 0,
+            "false_accept": 1
+          },
+          "hybrid": {
+            "n": 36,
+            "correct": 27,
+            "exact": 8,
+            "paraphrase": 8,
+            "unknown": 11,
+            "wrong": 1,
+            "miss": 8,
+            "off_route": 0,
+            "false_accept": 1
+          }
+        },
+        "everyday": {
+          "sha256": "d2b21819f0d40f8c629a1dc7f63ebb34b94aef511e5013fa86afd87032e11f5f",
+          "baseline": {
+            "n": 36,
+            "correct": 24,
+            "exact": 12,
+            "paraphrase": 4,
+            "unknown": 8,
+            "wrong": 4,
+            "miss": 8,
+            "off_route": 0,
+            "false_accept": 4
+          },
+          "hybrid": {
+            "n": 36,
+            "correct": 25,
+            "exact": 12,
+            "paraphrase": 5,
+            "unknown": 8,
+            "wrong": 4,
+            "miss": 7,
+            "off_route": 0,
+            "false_accept": 4
+          }
+        }
+      }
+    }
+  }
+}

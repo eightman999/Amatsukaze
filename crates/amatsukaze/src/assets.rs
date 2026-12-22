@@ -178,6 +178,14 @@ fn build_tool(dest: &Path, project: &Value, binary: &str) -> Result<()> {
             "target",
         ]);
         (cmd, "target/release/babelea")
+    } else if binary == "sakiyomi" {
+        let mut cmd = Command::new("go");
+        cmd.env("GOTOOLCHAIN", "local")
+            .env("GOWORK", "off")
+            .env("GOPROXY", "off")
+            .env("CGO_ENABLED", "0")
+            .args(["build", "-trimpath", "-o", "sakiyomi", "./cmd/sakiyomi"]);
+        (cmd, "sakiyomi")
     } else {
         let mut cmd = Command::new("make");
         cmd.arg("all");
@@ -242,6 +250,7 @@ fn model_files(
 }
 
 /// Fetch only the pinned public checkpoint, never write to a user-supplied path.
+#[cfg(feature = "terminal")]
 pub fn prepare_minidora(home: &Path, expected: &str) -> Result<()> {
     let models = home.join("models");
     let dest = models.join("minidora.safetensors");
@@ -260,6 +269,7 @@ pub fn prepare_minidora(home: &Path, expected: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "terminal")]
 pub fn prepare_portable(home: &Path) -> Result<()> {
     fs::create_dir_all(home)?;
     model_files(home, &serde_json::from_str(LOCK)?, true, false)?;
@@ -308,6 +318,37 @@ pub fn local(home: &Path, checkpoint: &Path, prepare: bool) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(feature = "resident-api")]
+pub fn sakiyomi(home: &Path, prepare: bool) -> Result<std::path::PathBuf> {
+    let source: Value = serde_json::from_str(SOURCES)?;
+    // bin/ can be shared with another checkout.
+    let folder = home.join("sakiyomi");
+    let dest = folder.join("sakiyomi");
+    ensure!(
+        !folder.is_symlink() && !dest.is_symlink(),
+        "unexpected sakiyomi link"
+    );
+    if prepare && !dest.try_exists()? {
+        build_tool(&dest, &source["sakiyomi"], "sakiyomi")?;
+    }
+    ensure!(
+        dest.is_file(),
+        "sakiyomi がありません。--prepare --sakiyomi で準備してください"
+    );
+    let version = capture(
+        Command::new(&dest).env_clear().arg("--version"),
+        &[],
+        5,
+        1024,
+    )?;
+    ensure!(
+        version.trim_ascii() == b"sakiyomi v0.4.1",
+        "expected sakiyomi v0.4.1"
+    );
+    dest.canonicalize().map_err(Into::into)
+}
+
 pub fn check_writer(file: &Path) -> Result<()> {
     let source: Value = serde_json::from_str(SOURCES)?;
     ensure!(
@@ -321,6 +362,21 @@ pub fn stage_axiom(dir: &Path, prepare: bool) -> Result<()> {
     for name in ["base", "axiom"] {
         populate(&dir.join(name), &models[name], name, prepare)?;
     }
+    Ok(())
+}
+
+#[cfg(feature = "resident-api")]
+pub fn cuda(home: &Path) -> Result<()> {
+    let pins: BTreeMap<String, String> =
+        serde_json::from_str(include_str!("../../../scripts/fusion/cuda/lock.json"))?;
+    for (name, expected) in pins {
+        let path = home.join(&name);
+        ensure!(hash(&path)? == expected, "CUDA artifact mismatch: {name}");
+    }
+    ensure!(
+        home.join("bin/babelea").is_file() && home.join("bin/python").is_file(),
+        "missing CUDA tools"
+    );
     Ok(())
 }
 

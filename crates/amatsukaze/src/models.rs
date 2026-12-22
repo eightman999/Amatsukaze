@@ -9,16 +9,20 @@ use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     process::Command,
+    sync::Arc,
     time::Instant,
 };
 
 pub struct Models {
     worker: Pipe,
     akebono: Akebono,
-    jev: Jev,
+    pub(crate) jev: Arc<Jev>,
     pub home: PathBuf,
+    pub sakiyomi: Option<crate::sakiyomi::Engine>,
     pub coreml: bool,
     pub portable: bool,
+    // Dedicated CUDA worker uses a different wire protocol from the portable backend.
+    dedicated_cuda: bool,
     startup: Value,
     vectors: BTreeMap<String, Value>,
     pub reranker: bool,
@@ -102,6 +106,7 @@ fn short(s: &str, n: usize) -> String {
 }
 
 impl Models {
+    #[cfg(feature = "terminal")]
     pub fn portable(home: &Path, command: &mut Command, requested: &str) -> Result<Self> {
         let akebono = Akebono::load(&home.join("models/akebono/tokenizer.model"))?;
         let jev = Jev::load(&home.join("models/tokenizer/tokenizer.json"))?;
@@ -118,12 +123,48 @@ impl Models {
         Ok(Self {
             worker,
             akebono,
-            jev,
+            jev: Arc::new(jev),
             startup: json!({"models_ms":started.elapsed().as_millis(),"backend":backend,"device":ready["device"]}),
             vectors: BTreeMap::new(),
             coreml: false,
             portable: true,
             home: home.into(),
+            sakiyomi: None,
+            dedicated_cuda: false,
+            reranker: true,
+        })
+    }
+    #[cfg(feature = "resident-api")]
+    pub fn cuda(home: &Path) -> Result<Self> {
+        let start = Instant::now();
+        let (worker, ready) = Pipe::start(
+            Command::new(home.join("bin/python"))
+                .args(["-I", "-B"])
+                .arg(home.join("gpu/worker.py"))
+                .arg(home)
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", home),
+            150,
+            90,
+        )?;
+        ensure!(
+            ready["cuda"] == true && ready["reranker"] == true,
+            "GPU worker unavailable"
+        );
+        let startup = json!({"models_ms":start.elapsed().as_millis(),"device":ready["device"],"allocated":ready["allocated"]});
+        eprintln!("CUDA {startup}");
+        Ok(Self {
+            worker,
+            akebono: Akebono::load(&home.join("models/akebono/tokenizer.model"))?,
+            jev: Arc::new(Jev::load(&home.join("models/tokenizer/tokenizer.json"))?),
+            home: home.into(),
+            sakiyomi: None,
+            coreml: false,
+            dedicated_cuda: true,
+            portable: false,
+            startup,
+            vectors: BTreeMap::new(),
             reranker: true,
         })
     }
@@ -167,12 +208,14 @@ impl Models {
         Ok(Self {
             worker,
             akebono,
-            jev,
+            jev: Arc::new(jev),
             startup,
             vectors: BTreeMap::new(),
             portable: false,
             coreml: ready["coreml"] == true,
+            dedicated_cuda: false,
             home: home.into(),
+            sakiyomi: None,
             reranker: ready["reranker"] == true,
         })
     }
@@ -191,6 +234,7 @@ impl Models {
         self.vectors.insert(hash, answer.clone());
         Ok(answer)
     }
+    #[cfg(feature = "terminal")]
     pub fn usage(&self, q: &str, answer: &mut String, limit: usize) -> Result<(Value, bool)> {
         let prompt = self.jev.encode(q).len();
         let (completion, truncated) = self.jev.bound(answer, limit)?;
@@ -321,7 +365,11 @@ impl Models {
             .request(&json!({"op":"chat","ids":ids,"cpu":cpu}))?;
         Ok((
             floats(&r, "scores", 8192)?,
-            r[if self.portable { "converted" } else { "coreml" }] == true,
+            r[if self.portable || self.dedicated_cuda {
+                "converted"
+            } else {
+                "coreml"
+            }] == true,
         ))
     }
     pub fn chat(&mut self, turns: &[&str]) -> Result<(String, Value)> {
@@ -348,11 +396,14 @@ impl Models {
         }
         Ok((
             self.akebono.decode(&generated)?,
-            json!({"tokens":generated.len(),(if self.portable { "converted_steps" } else { "coreml_steps" }):steps,"stop":stop}),
+            json!({"tokens":generated.len(),(if self.dedicated_cuda { "cuda_converted_steps" } else if self.portable { "converted_steps" } else { "coreml_steps" }):steps,"stop":stop}),
         ))
     }
     pub fn verify(&mut self) -> Result<Value> {
-        ensure!(self.coreml || self.portable, "converted model not loaded");
+        ensure!(
+            self.coreml || self.portable || self.dedicated_cuda,
+            "converted model not loaded"
+        );
         let (mut count, mut matches, mut max_delta) = (0, 0, 0f32);
         let mut times = vec![];
         for text in [
