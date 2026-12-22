@@ -205,6 +205,7 @@ enum Query {
 
 fn query(req: ApiRequest) -> Result<Query> {
     Ok(match req {
+        ApiRequest::Mio => bail!("not a portable route"),
         ApiRequest::Models => Query::Models,
         ApiRequest::Completion(bytes) => Query::Turn(decode(&bytes)?),
         ApiRequest::Talk(bytes) => {

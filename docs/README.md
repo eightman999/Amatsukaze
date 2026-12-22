@@ -1,5 +1,7 @@
 # Amatsukaze のドキュメント
 
+[個体 API](individual.md)では、澪の会話状態を保持するローカルサーバーと CUDA の準備を説明します。
+
 - [起動、モデル、記憶、3Dと接続範囲](amatsukaze.md)
 - [Windows・Linux・Mac 共通端末と API](portable.md) ・ CPU と CUDA、変換と照合、検証範囲
 - [モデルの重みを用意する](weights.md) ・ Minidora の入手先、自動取得の範囲、容量、任意の Qwen と AXIOM

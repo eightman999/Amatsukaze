@@ -1,5 +1,7 @@
 # Amatsukaze の評価と設計の根拠
 
+[sakiyomi 併用時の検索評価](sakiyomi/README.md)には、語句検索による補正の条件、対照結果と再現手順をまとめています。
+
 2026年12月18日。対象は [Mac の実行系](../../docs/amatsukaze.md) と、明示的に選ぶ [AXIOM のテキスト推論](../../scripts/fusion/axiom/README.md) です。モデルやエージェント全般の性能倍率は推定していません。
 
 ## 実際の会話で残った記憶

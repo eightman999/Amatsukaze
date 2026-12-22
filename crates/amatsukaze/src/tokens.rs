@@ -202,6 +202,14 @@ impl Akebono {
     }
 }
 impl Jev {
+    #[cfg(test)]
+    #[cfg(feature = "resident-api")]
+    pub fn fixture() -> Self {
+        let mut entries = vec![("<unk>".into(), 0.)];
+        entries.extend((0..256).map(|b| (format!("<0x{b:02X}>"), 0.)));
+        entries.push(("▁".into(), -1.));
+        Self(Vocabulary::new(entries, false, 1, 258).unwrap())
+    }
     pub fn load(file: &Path) -> Result<Self> {
         let mut meta: Value = serde_json::from_slice(&fs::read(file)?)?;
         ensure!(
@@ -258,5 +266,10 @@ mod tests {
         let ids = v.encode("赤い 🦊");
         assert_eq!(ids[..3], [260, 259, 260]);
         assert_eq!(v.decode(&ids).unwrap(), "赤い 🦊");
+        let jev = Jev(Vocabulary { prefix: false, ..v });
+        let mut text = "赤い▁🦊".to_string();
+        assert_eq!(jev.bound(&mut text, 5).unwrap(), (2, true));
+        assert_eq!(text, "赤い▁");
+        assert_eq!(jev.bound(&mut text, 2).unwrap(), (2, false));
     }
 }

@@ -21,7 +21,8 @@
       "path": "crates/amatsukaze",
       "language": "rust",
       "deps": [
-        "local"
+        "local",
+        "runtime"
       ],
       "dep_confidence": "known",
       "lockfiles": [],

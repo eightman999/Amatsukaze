@@ -465,6 +465,7 @@ pub(crate) struct RecallInputs {
 /// sees no source identifiers and has no way to supply a new record. The
 /// lexical winners have reserved space even in a busy conversation.
 fn fusion_order(
+    rank: &crate::dialogue::StatementRanker,
     pool: &[EvidenceRecord],
     lexical: &[EvidenceRecord],
     source_id: &str,
@@ -497,9 +498,29 @@ fn fusion_order(
     if query.trim() == "/notes" {
         return Some(records.into_iter().take(limit).cloned().collect());
     }
-    let order = selector::order(query, &texts, limit)?;
+    if !selector::eligible(query)
+        || texts.is_empty()
+        || texts.iter().any(|s| !kamimusuhi_statements::safe(s))
+    {
+        return None;
+    }
+    let k = limit.min(texts.len());
+    let order = rank(query, &texts, k)?;
+    let mut used = [false; selector::CAPACITY];
+    if order.len() != k
+        || order
+            .iter()
+            .any(|&i| i >= records.len() || std::mem::replace(&mut used[i], true))
+    {
+        return None;
+    }
     Some(order.into_iter().map(|i| records[i].clone()).collect())
 }
+
+type StatementFilter<'a> = (
+    fn(&mut Vec<EvidenceRecord>),
+    &'a crate::dialogue::StatementRanker,
+);
 
 /// Build one turn's recall inputs from a single read of each pool.
 #[allow(clippy::too_many_arguments)]
@@ -512,7 +533,7 @@ pub(crate) fn recall_inputs(
     params: &OperativeParams,
     exclude: &BTreeSet<EvidenceId>,
     facts: &mut FactCache,
-    statement_filter: Option<fn(&mut Vec<EvidenceRecord>)>,
+    statement_filter: Option<StatementFilter<'_>>,
 ) -> Result<RecallInputs, RuntimeError> {
     let relationships = MemoryRepository::retrieve(
         store,
@@ -570,14 +591,15 @@ pub(crate) fn recall_inputs(
             fetch_evidence_pool(store, individual_id, params.retrieval.evidence_pool)?
         };
     facts.retain_uncorrected_rooted(store, &mut evidence_pool)?;
-    if let Some(project) = statement_filter {
+    if let Some((project, _)) = statement_filter {
         project(&mut evidence_pool);
         evidence_pool.reverse();
     }
     let lexical = rank_evidence(evidence_pool.clone(), source_id, query, params, exclude);
     let baseline_evidence = statement_filter
-        .and_then(|_| {
+        .and_then(|(_, rank)| {
             fusion_order(
+                rank,
                 &evidence_pool,
                 &lexical,
                 source_id,

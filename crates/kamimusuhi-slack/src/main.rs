@@ -111,7 +111,17 @@ async fn run(config: Config) -> Result<()> {
     let mut worker = tokio::spawn(async move {
         // A single consumer preserves per-user ordering, including across reconnects.
         while let Some(turn) = rx.recv().await {
-            let response = match talk(&resident, "http://127.0.0.1:7860", &turn).await {
+            let response = match talk(
+                &resident,
+                if std::env::var("AMATSUKAZE_LOCAL").as_deref() == Ok("1") {
+                    "http://127.0.0.1:17860"
+                } else {
+                    "http://127.0.0.1:7860"
+                },
+                &turn,
+            )
+            .await
+            {
                 Ok(text) => text,
                 Err(reason) => {
                     eprintln!("{reason}");

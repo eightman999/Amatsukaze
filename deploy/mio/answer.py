@@ -1,9 +1,24 @@
 """Review a completed draft. Never forward intermediate prose or ask a reviewer to run tools."""
+from concurrent.futures import ThreadPoolExecutor
 import json
+import math
 import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+_JP_KANA = re.compile(r"[\u3040-\u30ff]")
+_CODE_SPAN = re.compile(r"```.*?```|`[^`\n]+`", re.S)
+# High-confidence Simplified-Chinese-only characters absent from standard Japanese kanji.
+_STRICT_SIMPLIFIED_CN = re.compile(r"[级这为们说对时还让给过么吗请谢进动关问经种现样头实义发开长书电话语]")
+
+
+def jp_leak_check(question, draft):
+    """Detect Simplified Chinese character leakage in prose answers to Japanese queries."""
+    if not question or not draft or not _JP_KANA.search(question):
+        return False
+    prose = _CODE_SPAN.sub(" ", draft)
+    return bool(_STRICT_SIMPLIFIED_CN.search(prose))
 
 import edit_tools
 import evidence
@@ -11,6 +26,375 @@ from deliberation import assignment, personal_question, tool_task
 
 
 INCOMPLETE = "読み取り結果をすべて確認できませんでした。追加のツール実行は保留しました。"
+
+_METRIC_LINE_RE = re.compile(
+    r"^\s*(?:(?:error|errors|failed|failure)\s+(?:rate|ratio|count|total|logins?|login\s+count|requests?|attempts?|jobs?|tasks?|items?|checks?)\s*[:=]"
+    r"|(?:error|errors|failed|failure)s?\s*[:=]\s*0(?:\.0+)?(?:\s*%?)?\s*(?:$|[\r\n,;])"
+    r"|(?:エラー|失敗)(?:率|件数|回数|数)\s*[:：=])",
+    re.I,
+)
+_TOOL_ERR_RE = re.compile(
+    r"^\s*(?:error\s*[:：(\[]|error\s+(?:occurred|running|executing|reading|writing|loading|fetching|connecting|calling|parsing|in\b)\b"
+    r"|failed\s*[:：(\[]|failed\s+(?:to|with|at|in|during)\b"
+    r"|exception(?:\s*[:：(\[]|\s+(?:occurred|raised|thrown|in\b|while\b|during\b)\b|\s*$)"
+    r"|traceback(?:\s*\(most\s+recent\s+call\s+last\)|\s*[:：])"
+    r"|エラー(?:[:：]|が発生|です|でした|のため|により|\s|$)"
+    r"|失敗(?:[:：]|しました|です|でした|のため|により|\s|$))",
+    re.I,
+)
+_EXIT_NONZERO_RE = re.compile(r"\bexit\s+code\s*[:=]\s*[1-9]\d*", re.I)
+_HEDGE_GUESS_RE = re.compile(
+    r"(?:おそらく|恐らく|たぶん|多分|推測(?:すると|では)?|思われ|かもしれ|可能性"
+    r"|\b(?:probably|perhaps|maybe|possibly|likely|might\s+be|could\s+be|may\s+be|guess|presumably)\b)",
+    re.I,
+)
+_CONCESSIVE_VALUE_RE = re.compile(
+    r"(?:ですが|ますが|せんが|ないが|けれど|けど|しかし|ただし|\b(?:but|however|though)\b)"
+    r"[^。！？\n]{0,40}(?:[「\"'`]?\d+[」\"'`]?|(?:答え|回答|結果|番号|値|先頭)は)",
+    re.I,
+)
+_DRAFT_NEG_OR_HEDGE_RE = re.compile(
+    r"(?:ではありません|ではない|じゃない|ではなく|違[いうっ]|誤り|間違い"
+    r"|推測|推定|予想|おそらく|恐らく|たぶん|多分|かも(?:しれ)?|可能性|または|もしくは|あるいは"
+    r"|ですか(?:[。！!]|$)|でしょうか|でしょう|だろうか|だろう|かな(?:[。！!]|$)|はず(?:です|だ)?|と思[いうわ]|ようです|みたい(?:です|だ)?|らしい(?:です|だ)?"
+    r"|確認でき|特定でき|不明|曖昧"
+    r"|\b(?:not|isn't|aren't|wrong|incorrect|probably|maybe|perhaps|might|guess|uncertain|either|or|is\s+it|could\s+it|should\s+be|must\s+be|seems?\s+to\s+be|looks?\s+like|i\s+think|presumably|likely|apparently)\b)",
+    re.I,
+)
+_CONCRETE_VALUE_SENT_RE = re.compile(
+    r"(?:(?<![A-Za-z0-9_])\d+(?![A-Za-z0-9_])"
+    r"|(?:先頭(?:番号|インデックス)?|最初(?:の番号)?|番号|インデックス|答え|回答|結果|値|top\s*(?:index|number)|answer|result)\s*(?:は|is|:))",
+    re.I,
+)
+_STRICT_SHORT_JP = re.compile(
+    r"(?:(?:だけ|のみ)(?:で|を)?(?:答えて|返して|出力して|表示して|書いて|にして|回答して)"
+    r"|(?:回答|答え)は[^。！？\n]{1,40}(?:だけ|のみ)(?:にして|で|として)?"
+    r"|(?:一言|一語|番号|数字|値|識別子|ファイル名|名前|ID)(?:だけ|のみ)(?:で|を)?(?:答えて|返して|出力して|表示して))",
+    re.I,
+)
+_STRICT_SHORT_EN = re.compile(
+    r"\b(?:answer|reply|output|return)\s+(?:with\s+)?(?:only|just)\b"
+    r"|\bonly\s+the\s+(?:value|number|index|id|identifier|name|filename|result|key)\b",
+    re.I,
+)
+_EXPLAIN_REQ_RE = re.compile(r"理由も|理由を|説明も|説明して|解説して|手順を|比較して|詳しく|\bexplain\b|\bdescribe\b|\bwith\s+reason", re.I)
+_TOP_INDEX_REQ_RE = re.compile(
+    r"(?:indices[^。！？\n]{0,20}(?:先頭|最初|1番目|トップ)|"
+    r"(?:先頭|最初|1番目|トップ)(?:の)?(?:番号|インデックス|index|順位)|"
+    r"\b(?:first|top)\s+(?:index|rank\s+index|number)\b)",
+    re.I,
+)
+_NEGATED_ERR_RE = re.compile(
+    r"(?:エラー|失敗|問題|不具合)(?:は|が)?(?:ありません|ない|なし|なく|発生していません|出ていません)|"
+    r"\b(?:no\s+errors?|without\s+errors?|zero\s+errors?|no\s+failures?)\b",
+    re.I,
+)
+_UNCERTAIN_RE = re.compile(
+    r"確認できません|特定できません|見つかりません|未確認|取得できません|判断できません|"
+    r"同点|タイ(?:のため|です|でした)|一意に(?:決まりません|決まらない|特定できません|定まりません)|"
+    r"決まりません|定まりません|確定できません|絞れません|選べません|"
+    r"空です|空のため|曖昧|不明|該当なし|実行されていません|エラーが発生|失敗しました|"
+    r"(?:^|[。、\s])(?:エラー|失敗)(?:[:：]|です|でした|のため|により)|"
+    r"\b(?:cannot determine|cannot be (?:uniquely )?determined|unable to|not found|unavailable|ambiguous|missing|unconfirmed|empty|failed to|error occurred|tied|tie\b|no unique|not unique|indeterminate|no single (?:top|first|winner))\b",
+    re.I,
+)
+_VERBOSE_WRAPPER_RE = re.compile(
+    r"(?:です[。！!]*$|ます[。！!]*$|でした[。！!]*$|ました[。！!]*$|"
+    r"なります|結果(?:は|が)|先頭(?:番号)?は|番号は|値は|回答(?:は|:)|"
+    r"```|\n|[。！？]|"
+    r"\b(?:the\s+(?:result|answer|value|index|top(?:\s+\w+)?|first(?:\s+\w+)?)\s+is|here\s+is|output:)\b)",
+    re.I,
+)
+
+
+def _unwrap_tool_json(text: str):
+    """Parse direct JSON or MCP content-text wrapped JSON; returns parsed object or None."""
+    s = (text or "").strip()
+    if not s or s[0] not in "[{":
+        return None
+    try:
+        obj = json.loads(s)
+    except (ValueError, TypeError):
+        return None
+    if isinstance(obj, dict) and isinstance(obj.get("content"), list) and obj["content"]:
+        first = obj["content"][0]
+        if isinstance(first, dict) and isinstance(first.get("text"), str):
+            inner = first["text"].strip()
+            if inner and inner[0] in "[{":
+                try:
+                    return json.loads(inner)
+                except (ValueError, TypeError):
+                    pass
+    return obj
+
+
+def _is_schema_search_call(call_name: str, raw_args: str) -> bool:
+    """Detect Code Mode / MCP tool-definition search calls (distinct from actual tool execution)."""
+    if call_name != "execute":
+        return False
+    try:
+        parsed = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+    except (ValueError, TypeError):
+        return False
+    code = parsed.get("code", "") if isinstance(parsed, dict) else ""
+    if not isinstance(code, str):
+        return False
+    has_search = bool(re.search(r"\bsearch\s*\(", code))
+    has_tool_exec = bool(re.search(r"\btools\s*\.|\btools\s*\[", code))
+    return has_search and not has_tool_exec
+
+
+def _is_schema_search_output(text: str) -> bool:
+    """Detect JSON output that only lists MCP tool definitions/schemas rather than execution results."""
+    obj = _unwrap_tool_json(text)
+    if obj is None:
+        return False
+    items = None
+    if isinstance(obj, list) and obj and all(isinstance(x, dict) for x in obj):
+        items = obj
+    elif isinstance(obj, dict) and set(obj.keys()) <= {"tools", "namespace", "count"} and isinstance(obj.get("tools"), list):
+        items = obj["tools"]
+    if not items:
+        return False
+    return all(
+        isinstance(x, dict)
+        and "name" in x
+        and any(k in x for k in ("parameters", "inputSchema", "schema", "description"))
+        for x in items
+    )
+
+
+def _is_tool_error_output(text: str) -> bool:
+    s = (text or "").strip()
+    if _EXIT_NONZERO_RE.search(s):
+        return True
+    for line in s.splitlines():
+        ln = line.strip()
+        if not ln or _METRIC_LINE_RE.match(ln):
+            continue
+        if _TOOL_ERR_RE.match(ln):
+            return True
+    obj = _unwrap_tool_json(s)
+    if isinstance(obj, dict):
+        if obj.get("isError") is True or obj.get("ok") is False or obj.get("success") is False:
+            return True
+        if obj.get("error") or obj.get("errors"):
+            return True
+        status = str(obj.get("status", "")).strip().lower()
+        if status in ("error", "failed", "failure", "timeout"):
+            return True
+        inner_res = obj.get("result")
+        if isinstance(inner_res, dict) and (inner_res.get("error") or inner_res.get("isError") is True or inner_res.get("ok") is False):
+            return True
+    return False
+
+
+def classify_tool_messages(messages):
+    """Inspect tool exchanges since the latest user message and separate MCP schema searches,
+    wrapped errors, parallel partial failures, empty outputs, and real tool results.
+
+    Returns `(selected_tool_content, tool_kind)` where `tool_kind` is one of:
+    `None`, `"tool_result"`, `"schema_search"`, `"tool_error"`, `"partial_error"`, `"empty"`.
+    """
+    last_user = -1
+    for i in range(len(messages) - 1, -1, -1):
+        if messages[i].get("role") == "user":
+            last_user = i
+            break
+
+    # Group tool responses by their originating assistant message (batch) to detect parallel partial failures.
+    call_to_batch = {}
+    call_meta = {}
+    batches: list[list[tuple[str, str]]] = []
+    current_batch = -1
+
+    for m in messages[last_user + 1:]:
+        role = m.get("role")
+        if role == "assistant":
+            tcs = m.get("tool_calls") or ()
+            if tcs:
+                current_batch = len(batches)
+                batches.append([])
+                for tc in tcs:
+                    fn = tc.get("function") or {}
+                    cid = tc.get("id")
+                    if cid:
+                        call_meta[cid] = (fn.get("name", ""), fn.get("arguments", ""))
+                        call_to_batch[cid] = current_batch
+        elif role == "tool":
+            content = m.get("content")
+            text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+            cid = m.get("tool_call_id")
+            cname, cargs = call_meta.get(cid, ("", ""))
+            if not text or not text.strip():
+                kind = "empty"
+            elif _is_tool_error_output(text):
+                kind = "tool_error"
+            elif _is_schema_search_call(cname, cargs) or _is_schema_search_output(text):
+                kind = "schema_search"
+            else:
+                kind = "tool_result"
+            bidx = call_to_batch.get(cid, current_batch)
+            if bidx < 0:
+                batches.append([(text, kind)])
+            else:
+                batches[bidx].append((text, kind))
+
+    non_empty_batches = [b for b in batches if b]
+    if not non_empty_batches:
+        return None, None
+
+    latest_batch = non_empty_batches[-1]
+    latest_kinds = [k for _, k in latest_batch]
+    # Parallel partial failure: batch had >=2 calls and mixes real result with error/empty.
+    if len(latest_batch) >= 2 and "tool_result" in latest_kinds and any(k in ("tool_error", "empty") for k in latest_kinds):
+        err_text = next(t for t, k in latest_batch if k in ("tool_error", "empty"))
+        return err_text, "partial_error"
+
+    # Same-batch mix of real tool_result + schema_search (in either order) -> real tool_result.
+    if "tool_result" in latest_kinds:
+        for t, k in reversed(latest_batch):
+            if k == "tool_result":
+                return t, k
+    for err_kind in ("tool_error", "empty"):
+        if err_kind in latest_kinds:
+            for t, k in reversed(latest_batch):
+                if k == err_kind:
+                    return t, k
+    latest_text, _latest_kind = latest_batch[-1]
+
+    # If the latest batch was only a schema_search, check whether an earlier batch had a real tool_result.
+    for batch in reversed(non_empty_batches[:-1]):
+        bkinds = [k for _, k in batch]
+        if len(batch) >= 2 and "tool_result" in bkinds and any(k in ("tool_error", "empty") for k in bkinds):
+            err_text = next(t for t, k in batch if k in ("tool_error", "empty"))
+            return err_text, "partial_error"
+        for t, k in reversed(batch):
+            if k == "tool_result":
+                return t, k
+    return latest_text, "schema_search"
+
+
+def strict_short_answer_requested(question: str) -> bool:
+    if not question or _EXPLAIN_REQ_RE.search(question):
+        return False
+    return bool(_STRICT_SHORT_JP.search(question) or _STRICT_SHORT_EN.search(question))
+
+
+def is_unconfirmed_report(draft: str) -> bool:
+    if not draft:
+        return False
+    # Strip negated error phrases like "エラーはありません" / "no errors" before checking uncertainty/error markers.
+    cleaned = _NEGATED_ERR_RE.sub("", draft)
+    if not _UNCERTAIN_RE.search(cleaned):
+        return False
+    # Pure unconfirmed report must NOT slip in a hedged, concessive, or separate-sentence concrete answer.
+    if _HEDGE_GUESS_RE.search(cleaned) or _CONCESSIVE_VALUE_RE.search(cleaned):
+        return False
+    sentences = [seg.strip() for seg in re.split(r"[。！？!\n]+|(?<!\d)\.(?:\s+|$)", cleaned) if seg.strip()]
+    for sent in sentences:
+        if not _UNCERTAIN_RE.search(sent) and _CONCRETE_VALUE_SENT_RE.search(sent):
+            return False
+    return True
+
+
+def violates_strict_short_answer(question: str, draft: str) -> bool:
+    """Return True when a draft wraps a bare-value-only request in prose/formatting.
+
+    Legitimate unconfirmed/error/ambiguous reports are NOT treated as format violations.
+    """
+    if not strict_short_answer_requested(question):
+        return False
+    s = (draft or "").strip()
+    if not s or is_unconfirmed_report(s):
+        return False
+    if _VERBOSE_WRAPPER_RE.search(s):
+        return True
+    if len(s) >= 2 and ((s[0] == "「" and s[-1] == "」") or (s[0] == '"' and s[-1] == '"') or (s[0] == "`" and s[-1] == "`")):
+        return True
+    return False
+
+
+def extract_verified_top_index(question: str, tool_text: str | None, tool_kind: str | None) -> tuple[str | None, str]:
+    """Verify structured ranking output (`indices`) for a top-index short-answer request.
+
+    Returns `(expected_top_str, status)` where `status` is:
+    - `"verified"`: unambiguous valid integer `indices` list; `expected_top_str` is `str(indices[0])`
+    - `"ambiguous"`: ranking output is empty, malformed, tied, or explicitly marked ambiguous
+    - `"not_applicable"`: not a top-index short-answer request or not a `tool_result`
+    """
+    if tool_kind != "tool_result" or not tool_text or not strict_short_answer_requested(question):
+        return None, "not_applicable"
+    if not _TOP_INDEX_REQ_RE.search(question):
+        return None, "not_applicable"
+    obj = _unwrap_tool_json(tool_text)
+    if not isinstance(obj, dict):
+        return None, "ambiguous"
+    if obj.get("ambiguous") is True or obj.get("tied") is True:
+        return None, "ambiguous"
+    indices = obj.get("indices")
+    if not isinstance(indices, list) or not indices:
+        return None, "ambiguous"
+    if any(type(x) is not int or x < 0 for x in indices):
+        return None, "ambiguous"
+    if len(set(indices)) != len(indices):
+        return None, "ambiguous"
+    if "scores" in obj and obj["scores"] is not None:
+        scores = obj["scores"]
+        if not isinstance(scores, list) or len(scores) != len(indices):
+            return None, "ambiguous"
+        fscores = []
+        for sc in scores:
+            if isinstance(sc, bool) or not isinstance(sc, (int, float)):
+                return None, "ambiguous"
+            fv = float(sc)
+            if not math.isfinite(fv):
+                return None, "ambiguous"
+            fscores.append(fv)
+        if len(fscores) >= 2:
+            # Reject ties and any ranking/score contradiction (must be non-increasing with strict top).
+            if fscores[0] <= max(fscores[1:]):
+                return None, "ambiguous"
+            if any(fscores[i] < fscores[i + 1] for i in range(len(fscores) - 1)):
+                return None, "ambiguous"
+    return str(indices[0]), "verified"
+
+
+def draft_agrees_with_top_index(draft: str, expected: str) -> bool:
+    """Return True only when a single affirmative statement explicitly and unambiguously names `expected`."""
+    s = (draft or "").strip()
+    if s == expected:
+        return True
+    if not s or "\n" in s or "?" in s or "？" in s or is_unconfirmed_report(s):
+        return False
+    # Single sentence only (reject multi-sentence drafts such as "先頭番号は2ではありません。正しくは0です。").
+    trimmed = re.sub(r"[。！!.]+$", "", s).strip()
+    if not trimmed or re.search(r"[。！？!]", trimmed) or re.search(r"(?<!\d)\.(?:\s+\S)", trimmed):
+        return False
+    # Reject negations, hedges, alternatives, or uncertainty phrases.
+    if _DRAFT_NEG_OR_HEDGE_RE.search(trimmed):
+        return False
+    # Allow an exact consistent `indices: [expected, ...]` echo, but reject inconsistent array echoes.
+    check_s = trimmed
+    for m_arr in list(re.finditer(r"indices\s*[:=]\s*\[\s*(\d+)(?:\s*,\s*\d+)*\s*\]", trimmed, re.I)):
+        if m_arr.group(1) != expected:
+            return False
+    check_s = re.sub(r"indices\s*[:=]\s*\[\s*\d+(?:\s*,\s*\d+)*\s*\]", "indices", check_s, flags=re.I)
+    # Normalize ordinal "1番目" label so it is not treated as a conflicting value.
+    check_s = re.sub(r"(?:第)?1番目(?:の(?:番号|インデックス|index|要素))?", "先頭", check_s, flags=re.I)
+    nums = re.findall(r"(?<![A-Za-z0-9_])(\d+)(?![A-Za-z0-9_])", check_s)
+    if not nums or any(n != expected for n in nums):
+        return False
+    # Bare/quoted expected value or explicit affirmative top-index phrase.
+    if re.fullmatch(r'[「"`\']?' + re.escape(expected) + r'[」"`\']?', trimmed):
+        return True
+    m = re.search(
+        r"(?:先頭(?:番号|インデックス)?|最初(?:の番号)?|番号|インデックス|top\s*(?:index|number)|first\s*(?:index|number)|answer|result)"
+        r'[^0-9\n]{0,12}[「"`\']?(\d+)[」"`\']?',
+        check_s,
+        re.I,
+    )
+    return bool(m and m.group(1) == expected)
 
 
 def excerpt(text, limit):
@@ -68,6 +452,9 @@ class Turn:
     task: edit_tools.Report | None = None
     workspace_name: str | None = None
     shadow_candidates: tuple[str, ...] | None = None
+    tool_kind: str | None = None
+    expected_top_index: str | None = None
+    tool_ambiguous: bool = False
 
     def select(self, row):
         self.record = row
@@ -75,9 +462,14 @@ class Turn:
     def source(self):
         if self.record:
             return "reference"
+        if self.tool_kind == "schema_search":
+            return "tool_schema_only"
+        if self.tool_kind == "empty":
+            return "tool_empty"
+        if self.tool_kind in ("tool_error", "partial_error"):
+            return "tool_error"
         if self.tool is not None:
-            return ("tool_error" if re.match(r"\s*(?:error\b|failed\b|エラー|失敗)", self.tool, re.I)
-                    else "tool")
+            return ("tool_error" if _is_tool_error_output(self.tool) else "tool")
         return {"missing": "no_record", "decline": "unconfirmed", "unavailable": "unconfirmed",
                 "write": "saved"}.get(self.mode, "conversation")
 
@@ -119,33 +511,60 @@ def ballot(turn, draft, other, report, first):
 
 def decide(team, turn, draft):
     """Return keep, reference, retry or abstain. A similarity score alone proves nothing."""
-    report = dict(assess(team.root, turn, draft))
-    if turn.engine and turn.tool is not None:
-        turn.proof = evidence.verify(turn.engine, draft, turn.outputs or turn.tool)
-        report["babelea"] = turn.proof
-        if turn.proof == "conflict":
-            report["reason"] = "GROUNDING"
+    other = (value_of(turn.record) if turn.record else
+             "確認できる記録がありません。" if turn.mode == "missing" else
+             "根拠が足りないため、もう一度確認する必要があります。")
+    samples = [draft]
+    if len(draft.encode()) > 144:
+        samples = [draft[:48], draft[:len(draft)//2], draft]
+
+    def _rank_samples():
+        tops = []
+        for sample in samples:
+            ranking = team.rank(turn.question, [sample, other])
+            if sorted(ranking) != [0, 1]:
+                raise ValueError("invalid answer ranking")
+            tops.append(ranking[0])
+        return int(sum(tops) > len(tops)//2)
+
+    # Run independent CPU verifiers (Kamimusuhi assess, Babelea, MiniDora) concurrently.
+    need_babelea = bool(turn.engine and turn.tool is not None)
+    with ThreadPoolExecutor(max_workers=3 if need_babelea else 2) as pool:
+        f_assess = pool.submit(assess, team.root, turn, draft)
+        f_babelea = pool.submit(evidence.verify, turn.engine, draft, turn.outputs or turn.tool) if need_babelea else None
+        f_rank = pool.submit(_rank_samples)
+        report = dict(f_assess.result())
+        if f_babelea is not None:
+            turn.proof = f_babelea.result()
+            report["babelea"] = turn.proof
+            if turn.proof == "conflict":
+                report["reason"] = "GROUNDING"
+        first = f_rank.result()
+
     if turn.expected_ids:
         words = re.findall(r"[A-Za-z0-9_-]+", draft)
         found = tuple(s for s in words if s in turn.expected_ids)
         if found != turn.expected_ids:
             report["reason"] = "GROUNDING"
             report["ordered_ids"] = False
-    other = (value_of(turn.record) if turn.record else
-             "確認できる記録がありません。" if turn.mode == "missing" else
-             "根拠が足りないため、もう一度確認する必要があります。")
-    # MiniDora's views are suffix-bounded. For long answers compare the
-    # beginning, middle and end independently; use a majority of those views.
-    samples = [draft]
-    if len(draft.encode()) > 144:
-        samples = [draft[:48], draft[:len(draft)//2], draft]
-    tops = []
-    for sample in samples:
-        ranking = team.rank(turn.question, [sample, other])
-        if sorted(ranking) != [0, 1]:
-            raise ValueError("invalid answer ranking")
-        tops.append(ranking[0])
-    first = int(sum(tops) > len(tops)//2)
+    if jp_leak_check(turn.question, draft):
+        report["reason"] = "GROUNDING"
+        report["jp_leak"] = True
+    format_violation = False
+    if turn.tool_kind in ("schema_search", "tool_error", "partial_error", "empty") and not is_unconfirmed_report(draft):
+        report["reason"] = "GROUNDING"
+        report["tool_result_missing"] = True
+    elif turn.tool_ambiguous and not is_unconfirmed_report(draft):
+        report["reason"] = "GROUNDING"
+        report["ambiguous_tool_result"] = True
+    elif turn.expected_top_index is not None and draft.strip() != turn.expected_top_index:
+        report["reason"] = "GROUNDING"
+        report["top_index_mismatch"] = True
+    elif turn.tool is not None and len(turn.expected_ids) <= 1 and violates_strict_short_answer(turn.question, draft):
+        format_violation = True
+        report["format_violation"] = True
+        if report["reason"] == "NONE":
+            report["reason"] = "TASK_FIT"
     vote = team.vote(ballot(turn, draft, other, report, first))
     if type(vote) is not int or vote not in (0, 1):
         raise ValueError("invalid answer vote")
@@ -173,6 +592,8 @@ def decide(team, turn, draft):
     if turn.record and personal_question(turn.question) and (
             conflict or vote or (first == 1 and "だけ" in turn.question)):
         return "reference", other
+    if format_violation and report["reason"] == "TASK_FIT":
+        return "retry", "FORMAT"
     if conflict or (vote and (first == 1 or report["overlap"] == 0)):
         return "retry", report["reason"]
     return "keep", draft

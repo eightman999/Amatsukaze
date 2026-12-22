@@ -9,6 +9,8 @@ Linux x64 の1台に [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/M
 | Linux の mio-muse | GPU と CPU でテキスト・関数呼び出しを生成する。ツールの実行権限は与えない |
 | 任意の mio-memory | 既存の Kamimusuhi 個体の唯一の書き手。明示した会話、または自然な会話で採用した短い本人発言を受け取る |
 
+Qwen4 を使う場合は [2スロット設定と検索の評価](QWEN4.md) を参照してください。通常の起動では Muse を使います。
+
 ## Linux 側の準備
 
 ユーザーの `~/.local/share/amatsukaze` がルート。以下の資材は Git に含めない。
@@ -27,7 +29,15 @@ systemctl --user enable --now mio-muse.service mio-swarm.service
 systemctl --user status mio-muse.service mio-swarm.service
 ```
 
-**永続個体は任意。** 既存の `bin/amatsukaze --cuda --no-writer`、対応する変換済み資材、`individual`、`config/resident.json` がある専用ホストを対象とする。このリポジトリの標準CLIにはこの起動モードがない。個体を退避し、同一個体を開く旧プロセスの停止を確認する。追加で `mio-memory.service` を有効化し、`mio-swarm.service` のドロップインの `[Service]` に `Environment=MIO_MEMORY=1` を設定して gateway を再起動する。個体の API は Linux の `127.0.0.1:18763` に限定される。ローカルの別ユーザーからのアクセスを許容できない共有ホストでは有効にしない。
+**永続個体は任意。** 既存の `bin/amatsukaze --cuda --no-writer`、対応する変換済み資材、`individual`、`config/resident.json` がある専用ホストを対象とする。新規ビルドには[個体 API](../amatsukaze/README.md)の `amatsukaze-api` を使う。既存ユニットは旧バイナリ名を参照するため、新しい名前で配置した場合は下記の設定で上書きする。標準の端末版 `amatsukaze` は別の実行ファイル。個体を退避し、同一個体を開く旧プロセスの停止を確認する。追加で `mio-memory.service` を有効化し、`mio-swarm.service` のドロップインの `[Service]` に `Environment=MIO_MEMORY=1` を設定して gateway を再起動する。個体の API は Linux の `127.0.0.1:18763` に限定される。ローカルの別ユーザーからのアクセスを許容できない共有ホストでは有効にしない。
+
+新しい実行ファイルを使う場合の `mio-memory.service` のドロップイン例。既存の個体を使用する前に、動作宣言と保存先の照合が必要になる。別構成の `amatsukaze.service` と同じ個体を同時に開かないこと。
+
+```ini
+[Service]
+ExecStart=
+ExecStart=%h/.local/share/amatsukaze/bin/amatsukaze-api --cuda --no-writer --home . --port 18763
+```
 
 ## OpenCode の会話で自然に記憶を使う
 

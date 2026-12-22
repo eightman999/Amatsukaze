@@ -29,9 +29,11 @@ impl EventHandler for Handler {
         self.bot.store(ready.user.id.get(), Ordering::Relaxed);
         self.http.set_application_id(ready.application.id);
         ctx.http.set_application_id(ready.application.id);
-        if Command::set_global_commands(&ctx.http, application_commands())
-            .await
-            .is_err()
+        // The migrated gateway keeps the existing command registrations.
+        if std::env::var("AMATSUKAZE_LOCAL").as_deref() != Ok("1")
+            && Command::set_global_commands(&ctx.http, application_commands())
+                .await
+                .is_err()
         {
             eprintln!("Discord global slash command registration failed");
         }
@@ -94,7 +96,12 @@ async fn main() {
         (Some(channel), Some(user)) => Some((channel, user)),
         _ => None,
     };
-    let resident = Resident::new("http://127.0.0.1:7860").unwrap_or_else(|_| {
+    let resident = Resident::new(if std::env::var("AMATSUKAZE_LOCAL").as_deref() == Ok("1") {
+        "http://127.0.0.1:17860"
+    } else {
+        "http://127.0.0.1:7860"
+    })
+    .unwrap_or_else(|_| {
         eprintln!("resident client setup failed");
         std::process::exit(1);
     });

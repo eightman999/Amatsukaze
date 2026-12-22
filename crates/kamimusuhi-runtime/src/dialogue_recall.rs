@@ -178,7 +178,7 @@ impl RecallPool {
             params,
             exclude,
             now,
-            false,
+            None,
         )
     }
 
@@ -192,8 +192,9 @@ impl RecallPool {
         params: &OperativeParams,
         exclude: &BTreeSet<EvidenceId>,
         now: UtcTimestamp,
-        statements_only: bool,
+        ranker: Option<&crate::dialogue::StatementRanker>,
     ) -> Result<Self, RuntimeError> {
+        let statements_only = ranker.is_some();
         // One read of each pool feeds every recall stage below. The fact
         // cache carries lineage across the baseline, pool admission, index
         // and declared-path checks for the whole turn.
@@ -212,7 +213,7 @@ impl RecallPool {
             params,
             exclude,
             &mut facts,
-            statements_only.then_some(current_statements),
+            ranker.map(|rank| (current_statements as fn(&mut Vec<EvidenceRecord>), rank)),
         )?;
         // The full-text index reaches utterances the bounded pool no longer
         // holds. It is a derived projection, so a failure degrades to "no
@@ -1361,7 +1362,7 @@ mod tests {
         append_source_evidence(&runtime, "/deep 通勤は何だっけ");
         let mut params = OperativeParams::default();
         params.retrieval.evidence_top_k = 1;
-        let selected = |source, exclude: &BTreeSet<_>, statements_only| {
+        let selected = |source, exclude: &BTreeSet<_>, statements_only: bool| {
             RecallPool::load_for_dialogue(
                 runtime.store(),
                 runtime.individual_id(),
@@ -1371,7 +1372,9 @@ mod tests {
                 &params,
                 exclude,
                 runtime.now(),
-                statements_only,
+                statements_only.then_some(
+                    &kamimusuhi_statements::selector::order as &crate::dialogue::StatementRanker,
+                ),
             )
             .unwrap()
             .baseline()

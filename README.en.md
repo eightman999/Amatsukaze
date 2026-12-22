@@ -1,5 +1,7 @@
 # Amatsukaze
 
+For a persistent local conversation server, see the [individual API](docs/individual.md) and [Linux CUDA setup](deploy/amatsukaze/README.md). Run `scripts/amatsukaze --resident-api` on a prepared Mac. The portable client and Mac viewer retain their own launch modes.
+
 A local AI assistant with Mio's 3D interface. Kamimusuhi keeps the conversation and its evidence. Minidora Swarm, Miidu and Babelea help select relevant statements, including corrections and withdrawals. The base models stay frozen.
 
 [日本語](README.md) · [Setup](docs/amatsukaze.md) · [Measurements and limitations](evaluation/fusion/README.md) · [3D assets](scripts/mio_humanoit/LICENSES.md)

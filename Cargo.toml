@@ -29,7 +29,7 @@ repository = "https://github.com/eightman999/Amatsukaze"
 publish = false
 
 [workspace.dependencies]
-kamimusuhi-local = { path = "crates/kamimusuhi-local" }
+kamimusuhi-local = { path = "crates/kamimusuhi-local", default-features = false }
 kamimusuhi-statements = { path = "crates/amatsukaze/statements" }
 kamimusuhi-core = { path = "crates/kamimusuhi-core" }
 kamimusuhi-store-sqlite = { path = "crates/kamimusuhi-store-sqlite" }

@@ -1,4 +1,9 @@
 {
+  "sakiyomi": {
+    "repo": "eightman999/sakiyomi",
+    "revision": "aee2018efbe4983597717ba772f35d824cc07729",
+    "sha256": "0ef003acea01032bbd40ee436591e50b60db7c27be2903473b8617ac61a14ffd"
+  },
   "Babelea": {
     "repo": "Babelea/Babelea",
     "revision": "d33fdc9adb061944f1ca6111b4b2066a137d6516",

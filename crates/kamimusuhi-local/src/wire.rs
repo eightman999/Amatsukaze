@@ -16,7 +16,7 @@ pub enum Request {
     FailedIntake,
 }
 pub fn parse(reader: &mut impl Read, port: u16, demo: bool) -> std::result::Result<Request, u16> {
-    match parse_inner(reader, port, demo, None)? {
+    match parse_inner(reader, port, if demo { Mode::Demo } else { Mode::Local })? {
         ApiRequest::Models => Ok(Request::Models),
         ApiRequest::Completion(body) => Ok(Request::Completion(body)),
         ApiRequest::Talk(_) if demo => Ok(Request::FailedIntake),
@@ -24,7 +24,21 @@ pub fn parse(reader: &mut impl Read, port: u16, demo: bool) -> std::result::Resu
     }
 }
 
+enum Mode<'a> {
+    Demo,
+    Local,
+    Individual,
+    Portable(&'a str),
+}
+
+/// For the dedicated loopback-only individual. A dummy client header never
+/// authorizes portable history, talk or clear requests.
+pub fn parse_individual(reader: &mut impl Read, port: u16) -> std::result::Result<ApiRequest, u16> {
+    parse_inner(reader, port, Mode::Individual)
+}
+
 pub enum ApiRequest {
+    Mio,
     Models,
     Completion(Vec<u8>),
     Talk(Vec<u8>),
@@ -40,15 +54,18 @@ pub fn parse_api(
     if token.is_empty() {
         return Err(401);
     }
-    parse_inner(reader, port, false, Some(token))
+    parse_inner(reader, port, Mode::Portable(token))
 }
 
 fn parse_inner(
     reader: &mut impl Read,
     port: u16,
-    demo: bool,
-    token: Option<&str>,
+    mode: Mode,
 ) -> std::result::Result<ApiRequest, u16> {
+    let token = match mode {
+        Mode::Portable(token) => Some(token),
+        _ => None,
+    };
     let mut buffer = [0; MAX_HEAD];
     let mut size = 0;
     let (start, n, route) = loop {
@@ -67,12 +84,20 @@ fn parse_inner(
         let mut content_type = None;
         let mut length = None;
         let mut authorized = false;
+        let mut local_header = false;
         for h in head.headers {
             let val = std::str::from_utf8(h.value).map_err(|_| 400_u16)?.trim();
             match h.name.to_ascii_lowercase().as_str() {
                 "host" if host.replace(val).is_some() => return Err(404),
                 "content-type" if content_type.replace(val).is_some() => return Err(400),
                 "content-length" if length.replace(val).is_some() => return Err(400),
+                "authorization"
+                    if matches!(mode, Mode::Individual)
+                        && !local_header
+                        && val == "Bearer local" =>
+                {
+                    local_header = true
+                }
                 "authorization" if token.is_some() => {
                     let supplied = val.strip_prefix("Bearer ").ok_or(401u16)?;
                     if authorized
@@ -89,6 +114,9 @@ fn parse_inner(
                 "authorization"
                 | "proxy-authorization"
                 | "origin"
+                | "referer"
+                | "x-real-ip"
+                | "cf-connecting-ip"
                 | "sec-fetch-site"
                 | "transfer-encoding"
                 | "forwarded"
@@ -106,19 +134,21 @@ fn parse_inner(
         if token.is_some() && !authorized {
             return Err(401);
         }
-        if head.method == Some("GET")
-            && head.path == Some("/v1/models")
-            && start == size
-            && matches!(length, None | Some("0"))
-        {
-            return Ok(ApiRequest::Models);
+        if head.method == Some("GET") && start == size && matches!(length, None | Some("0")) {
+            return match head.path {
+                Some("/v1/models") => Ok(ApiRequest::Models),
+                Some("/v1/mio") if matches!(mode, Mode::Individual) => Ok(ApiRequest::Mio),
+                _ => Err(404),
+            };
         }
         if head.method != Some("POST") {
             return Err(404);
         }
         let route: fn(Vec<u8>) -> ApiRequest = match head.path {
             Some("/v1/chat/completions") => ApiRequest::Completion,
-            Some("/v1/kamimusuhi/talk") if demo || authorized => ApiRequest::Talk,
+            Some("/v1/kamimusuhi/talk") if matches!(mode, Mode::Demo) || authorized => {
+                ApiRequest::Talk
+            }
             Some("/v1/kamimusuhi/history") if authorized => ApiRequest::History,
             Some("/v1/amatsukaze/clear") if authorized => ApiRequest::Clear,
             _ => return Err(404),
@@ -158,7 +188,7 @@ pub fn write(stream: &mut TcpStream, status: u16, response: Value) -> Result<()>
     let body = serde_json::to_vec(&response)?;
     write!(
         stream,
-        "HTTP/1.1 {status} {text}\r\nContent-Type: application/json\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Length: {}\r\n\r\n",
+        "HTTP/1.1 {status} {text}\r\nContent-Type: application/json\r\nConnection: close\r\nCache-Control: no-store\r\nx-should-retry: false\r\nContent-Length: {}\r\n\r\n",
         body.len()
     )?;
     stream.write_all(&body)?;

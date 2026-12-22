@@ -102,6 +102,36 @@ pub fn measure(head: &Head, cases: &Cases) -> Result<Summary> {
 fn round(x: f64) -> f64 {
     (x * 10000.).round() / 10000.
 }
+// Control for merely relaxing the effective threshold. Grant every eligible
+// semantic winner the maximum bonus, independent of the lexical search.
+// This branch is evaluation-only and never participates in answer selection.
+fn unconditional_bonus(m: &mut Models, head: &Head, cases: &Cases) -> Result<Value> {
+    let texts = cases.texts();
+    let mut probe = head.clone();
+    probe.minimum = 0.;
+    let mut summary = Summary::default();
+    let mut predictions = Vec::new();
+    for c in &cases.rows {
+        let mut d = probe.choose(&c.q, &texts, &c.matrix)?;
+        let mut pred = None;
+        if let Some(win) = d.chosen {
+            let score = crate::sakiyomi::boost(d.confidence, 1.);
+            if score >= head.minimum {
+                d.verify_pointer(m.pointer(&d.order, false)?);
+                if d.chosen.is_some()
+                    && m.verify_pair(&c.q, texts[win])?
+                        .is_some_and(|p| crate::support::check(score, p))
+                {
+                    pred = Some(win);
+                }
+            }
+        }
+        summary.record(c, pred);
+        predictions.push(pred);
+    }
+    Ok(json!({"summary":summary,"predictions":predictions}))
+}
+
 pub fn audit(m: &mut Models, root: &Path, split: &str, cases: &Cases) -> Result<Value> {
     let mut arms = retrieval::heads()?.arms;
     for name in ["miidu", "lexical", "fusion"] {
@@ -132,11 +162,28 @@ pub fn audit(m: &mut Models, root: &Path, split: &str, cases: &Cases) -> Result<
     let texts = cases.texts();
     let rev: Vec<_> = texts.iter().copied().rev().collect();
     let mut reversed = 0;
+    // Reuse the same per-query scores for the permutation controls. Only
+    // the deployed fusion arm changes, never the training or reference arms.
+    let mut lexical = Vec::new();
+    if let Some(engine) = &m.sakiyomi {
+        for c in &cases.rows {
+            lexical.push(engine.scores(&c.q, &texts)?);
+        }
+    }
     for (name, head) in &arms {
         let mut summary = Summary::default();
         let mut rows = vec![];
         for (i, c) in cases.rows.iter().enumerate() {
-            let mut d = head.choose(&c.q, &texts, &c.matrix)?;
+            let mut d = if name == "fusion" {
+                head.choose_with(
+                    &c.q,
+                    &texts,
+                    &c.matrix,
+                    lexical.get(i).and_then(Option::as_deref),
+                )?
+            } else {
+                head.choose(&c.q, &texts, &c.matrix)?
+            };
             if name == "fusion" {
                 if let Some(win) = d.chosen {
                     let digits = m.pointer(&d.order, false)?;
@@ -159,8 +206,12 @@ pub fn audit(m: &mut Models, root: &Path, split: &str, cases: &Cases) -> Result<
                     json!({"base":d.chosen,"gold":c.gold,"prediction":prediction,"support":cross}),
                 );
                 let matrix: Vec<_> = c.matrix.iter().copied().rev().collect();
+                let reversed_scores = match &m.sakiyomi {
+                    Some(engine) => engine.scores(&c.q, &rev)?,
+                    None => None,
+                };
                 let backwards = head
-                    .choose(&c.q, &rev, &matrix)?
+                    .choose_with(&c.q, &rev, &matrix, reversed_scores.as_deref())?
                     .chosen
                     .map(|x| rev.len() - x - 1);
                 reversed += usize::from(d.chosen != backwards);
@@ -196,7 +247,7 @@ pub fn audit(m: &mut Models, root: &Path, split: &str, cases: &Cases) -> Result<
             let head = arms.get("fusion").context("fusion head")?;
             for _ in 0..12 {
                 let mut summary = Summary::default();
-                for c in &cases.rows {
+                for (index, c) in cases.rows.iter().enumerate() {
                     let mut perm: Vec<_> = (0..texts.len()).collect();
                     for i in (1..perm.len()).rev() {
                         rand = rand
@@ -212,7 +263,16 @@ pub fn audit(m: &mut Models, root: &Path, split: &str, cases: &Cases) -> Result<
                             }
                         }
                     }
-                    summary.record(c, head.choose(&c.q, &texts, &matrix)?.chosen);
+                    summary.record(
+                        c,
+                        head.choose_with(
+                            &c.q,
+                            &texts,
+                            &matrix,
+                            lexical.get(index).and_then(Option::as_deref),
+                        )?
+                        .chosen,
+                    );
                 }
                 counts.push(summary.hits());
             }
@@ -226,11 +286,14 @@ pub fn audit(m: &mut Models, root: &Path, split: &str, cases: &Cases) -> Result<
         confirmed.wrong,
         confirmed.miss
     );
-    Ok(
-        json!({"arms":report,"verified":{"summary":confirmed,"rows":verified_rows},"set_sha256":cases.digest,"head_sha256":digest(retrieval::FROZEN.as_bytes()),
+    let mut result = json!({"arms":report,"verified":{"summary":confirmed,"rows":verified_rows},"set_sha256":cases.digest,"head_sha256":digest(retrieval::FROZEN.as_bytes()),
         "disagreement_with_prototype":disagreements,"permuted_correct":shuffled,
-        "r0":{"reads":ptr,"accepted_after_erasure":0,"order_disagreement":reversed}}),
-    )
+        "r0":{"reads":ptr,"accepted_after_erasure":0,"order_disagreement":reversed}});
+    if m.sakiyomi.is_some() {
+        result["sakiyomi"] = json!(true);
+        result["unconditional_bonus"] = unconditional_bonus(m, &arms["fusion"], cases)?;
+    }
+    Ok(result)
 }
 pub fn run(m: &mut Models, root: &Path) -> Result<Value> {
     let mut results = BTreeMap::new();
