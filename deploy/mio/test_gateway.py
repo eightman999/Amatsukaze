@@ -577,6 +577,59 @@ class HTTP(unittest.TestCase):
             self.assertIn("error", events[-1])
             self.assertNotIn("tool_calls", json.dumps(events))
 
+    def test_direct_memory_excludes_inference_options(self):
+        self.server.subject = "fixture"
+        self.server.progress = True
+        for dual_slot in (False, True):
+            for stream in (False, True):
+                with self.subTest(dual_slot=dual_slot, stream=stream):
+                    self.server.dual_slot = dual_slot
+                    req = dict(REQUEST, stream=stream, messages=[
+                        SYSTEM, USER, ASSISTANT, RESULT, dict(USER, content="mio: /mio")])
+                    client = MagicMock(timeout=120)
+                    reply = client.getresponse.return_value
+                    reply.status = 200
+                    reply.read.return_value = gateway.dump({
+                        "choices": [{"finish_reason": "stop", "message": {"content": "ready"}}]})
+                    conn = gateway.Local("localhost", timeout=2)
+                    conn.path = self.path
+                    self.addCleanup(conn.close)
+                    with patch("gateway.http.client.HTTPConnection", return_value=client), patch(
+                        "gateway.poll.select", return_value=([1], [], [])
+                    ):
+                        conn.request("POST", gateway.CHAT, gateway.dump(req),
+                                     {"Authorization": "Bearer test-token"})
+                        res = conn.getresponse()
+                        self.assertEqual(res.status, 200)
+                        payload = res.read()
+                    client.request.assert_called_once()
+                    method, path, data, _ = client.request.call_args.args
+                    self.assertEqual((method, path), ("POST", gateway.CHAT))
+                    self.assertEqual(json.loads(data), {
+                        "model": "mio", "user": "fixture",
+                        "messages": [{"role": "user", "content": "/mio"}]})
+                    if stream:
+                        self.assertIn(b'"content":"ready"', payload)
+                        self.assertTrue(payload.endswith(b"data: [DONE]\n\n"))
+                    else:
+                        self.assertEqual(json.loads(payload)["choices"][0]["message"]["content"], "ready")
+
+    def test_dual_slot_chat_keeps_generation_slot(self):
+        self.server.dual_slot = True
+        client = MagicMock()
+        reply = client.getresponse.return_value
+        reply.status = 200
+        reply.read.return_value = gateway.dump({
+            "choices": [{"finish_reason": "stop", "message": {"content": "hello"}}]})
+        conn = gateway.Local("localhost", timeout=2)
+        conn.path = self.path
+        self.addCleanup(conn.close)
+        with patch("gateway.Local", return_value=client):
+            conn.request("POST", gateway.CHAT, gateway.dump(REQUEST),
+                         {"Authorization": "Bearer test-token"})
+            self.assertEqual(conn.getresponse().status, 200)
+        self.assertEqual(json.loads(client.request.call_args.args[2])["id_slot"], 0)
+
     def test_endpoint_scope(self):
         self.assertEqual(self.call(gateway.MODELS, token="wrong")[0], 401)
         self.assertEqual(self.call(gateway.MODELS)[1]["data"][0]["id"], "mio")
