@@ -718,6 +718,10 @@ def muse_vote(upstream, params, *, dual_slot=False, slot1_lock=None, timeout=45.
                 gate.release()
 
 
+class UnsupportedTemplate(ValueError):
+    """No safe way to force text-only generation with this template."""
+
+
 def render_text(upstream, body, *, dual_slot=False):
     client = Local("localhost", timeout=20)
     client.path = upstream
@@ -732,13 +736,16 @@ def render_text(upstream, body, *, dual_slot=False):
             # Muse Glimmer template: force direct final user recipient.
             out = dict(prompt=prompt + " to=user<|message|>", cache_prompt=True, temperature=0,
                        n_predict=body["max_tokens"], stop=["<|eom|>", "<|eot|>"], stream=False)
-        elif prompt.endswith("<|im_start|>assistant\n") or prompt.endswith("<|im_start|>assistant"):
-            # Qwen3/3.5/4 ChatML template: close empty <think> block for instant 1-token votes & direct replies.
-            sep = "" if prompt.endswith("\n") else "\n"
-            out = dict(prompt=prompt + sep + "<think>\n\n</think>\n", cache_prompt=True, temperature=0,
+        elif prompt.endswith(("<|im_start|>assistant", "<|im_start|>assistant\n",
+                              "<|im_start|>assistant\n<think>", "<|im_start|>assistant\n<think>\n")):
+            # Qwen4 can prefill the opening tag. Only complete an exact assistant suffix.
+            prefix = prompt.removesuffix("\n")
+            if not prefix.endswith("<think>"):
+                prefix += "\n<think>"
+            out = dict(prompt=prefix + "\n\n</think>\n", cache_prompt=True, temperature=0,
                        n_predict=body["max_tokens"], stop=["<|im_end|>", "<|endoftext|>"], stream=False)
         else:
-            raise ValueError("unsupported assistant template")
+            raise UnsupportedTemplate("unsupported assistant template")
         if dual_slot:
             out["id_slot"] = 0
         return out
@@ -1167,7 +1174,8 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
         elif value == "SENTENCES":
             reason = "依頼の文数を厳守し、前置きや箇条書きを付けず、各文を句点で終えてください。"
         elif value == "PRECISION":
-            reason = ("原因と結果を区別し、元の説明の誤りや矛盾を点検してください。"
+            reason = ("原因と結果を区別し、比較対象・単位・大小の向きと元の説明の矛盾を点検してください。"
+                      "元の主張を訂正する場合は誤りを認めてください。"
                       "相対的な差を、他が完全になくなると断定しないでください。指定の文数も守ってください。")
         elif value == "GROUNDING":
             reason = "根拠のない過去の発言や作業完了を断定しない。"
@@ -1180,7 +1188,15 @@ def reviewed_answer(team, turn, body, result, repeat, notify, *, polish=None):
             correction["temperature"] = 0
         for key in ("tool_choice", "tools", "parallel_tool_calls", "return_progress", "stream_options", "sse_ping_interval"):
             correction.pop(key, None)
-        retry = repeat(correction)
+        try:
+            retry = repeat(correction)
+        except UnsupportedTemplate:
+            # An unknown template will not improve on client retries. Never
+            # fall back to a tool-enabled call or return the rejected draft.
+            choice["message"] = {"role": "assistant", "content": "再生成用の書式に対応していないため、回答を保留しました。"}
+            choice["finish_reason"] = "stop"
+            notify("回答審査 · 再生成の書式が未対応のため保留")
+            return "abstain"
         choice.update(retry["choices"][0])
         for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
             if key in retry["usage"]:
@@ -1509,7 +1525,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.server.quick_tools:
                     raw, finished = quick_request(req, body, turn, self.server, wait, progress,
                                                   compact_edits=split_prefix and self.server.compact_edits)
-                if raw is None and (finished or answer.direct_text(turn.question, mode, body["messages"])):
+                if raw is None and not finished:
+                    body = answer.prepare_explanation(turn, body)
+                if raw is None and (finished or answer.correction_only(turn)
+                                    or answer.direct_text(turn.question, mode, body["messages"])):
                     try:
                         template = multi_tools.answer_input(body) if turn.outputs else body
                         fast = render_text(self.server.upstream, template, dual_slot=self.server.dual_slot)

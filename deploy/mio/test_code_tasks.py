@@ -34,6 +34,11 @@ def compact(req, body, turn):
 
 
 class Implementation(unittest.TestCase):
+    def test_rephrasing_is_not_an_edit(self):
+        for q in ("大小関係を一文で言い直して。", "短くいい直して", "一文で書き直して", "前の回答の誤りを修正して"):
+            self.assertIsNone(compact(*prepare(q)))
+        self.assertIsNotNone(compact(*prepare("parser.py の不具合を直して。")))
+
     def test_catalog_only_preserves_full_tools_instructions_and_relevant_details(self):
         req, body, turn = prepare()
         original = copy.deepcopy(body)
