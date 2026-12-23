@@ -55,18 +55,9 @@ scripts/amatsukaze --open --checkpoint .local/minidora.safetensors --no-writer
 
 モデルごとにトークナイザー、状態、語彙を分離しています。訓練したのは検索用の小さな判定器です。大規模モデルの知識が Minidora の重みに移植されたかどうかは評価していません。[実測値、研究資料、失敗例](../evaluation/fusion/README.md)も参照してください。
 
-## 澪の3D
-
-提供された GLB をもとにした日本のアニメ調の澪を、会話画面とオフラインの `artifacts/mio-humanoit/Mio.html` で表示します。「手指の調整」で左右どちらかの手を拡大すると、親指から小指までを個別に曲げられます。本人から見た左右で、手首、手のひら、各指の7パーツずつです。旧衣装の保存値は残ります。以前の衣装が選択されている場合は「澪」を選びます。
-
-- [操作とファイルの選び方](../scripts/mio_humanoit/VIEWER.md) ・ [制作データからの復元](../scripts/mio_humanoit/BUILD.md) ・ [出典](../scripts/mio_humanoit/LICENSES.md)
-- [Humanoit](https://github.com/azakhary/humanoit) の動き、視線、虹彩、音声の処理を Three.js 表示に統合しています。音声の強さなどを口の動きに利用します。音素の認識や全身の筋肉・布の物理シミュレーションは含みません。
-- 手元の `Mio-3D.zip` は閲覧・編集用です。`Mio-Masters.zip` は制作元の3ファイルの保管用です。原型、派生 GLB、配布用 ZIP と専用の `sculpt.gz` はローカルに保管します。クリーンなチェックアウトには専用原型を同梱しません。復元後は resident を再ビルドします。
-- 原型がないときは従来の3Dの衣装表示が使えます。組み込み原型の HTTP 配信は [認証付き経路](../deepwiki/03-api-reference.md) です。バイナリに含めた場合はバイナリ自体も非公開で扱ってください。
-
 ## 環境と再現
 
-Apple Silicon の Mac、Rust 1.92、Xcode Command Line Tools、Bash を使用します。Rust が準備、評価、通信、GLB 処理を担当します。数値処理は C++20 と Accelerate、Apple の Core ML との接続は Objective-C++ です。ブラウザは JavaScript と WebGL を使います。この起動経路、評価とテストに Python 環境は不要です。
+Apple Silicon の Mac、Rust 1.92、Xcode Command Line Tools、Bash を使用します。Rust が準備、評価、通信を担当します。数値処理は C++20 と Accelerate、Apple の Core ML との接続は Objective-C++ です。この起動経路、評価とテストに Python 環境は不要です。
 
 [モデルの重みと保存先](weights.md)に、配布元、容量、初回準備、任意の作文モデルの設定をまとめています。以下は準備後の検証例です。`--check-export` は Akebono の Core ML パッケージを一時領域で再構成して照合します。`--home DIR` で保存先を変えた場合は、準備と検証、起動で同じパスを指定してください。
 
@@ -75,10 +66,9 @@ scripts/amatsukaze --check --checkpoint .local/minidora.safetensors
 scripts/amatsukaze --check-export --checkpoint .local/minidora.safetensors
 scripts/amatsukaze --test
 scripts/amatsukaze --smoke --no-writer --checkpoint .local/minidora.safetensors
-scripts/amatsukaze --ui-check --checkpoint .local/minidora.safetensors
 ```
 
-`--diagnostics` は経路、根拠の識別子や数値、時間を標準エラーに出します。会話、識別子、保管先が含まれうるローカルのログは共有前に確認してください。`--ui-check` と `--viewer-check` はローカルの Chrome を一時プロファイルで起動します。`scripts/check-docs` はリンクとコマンド例の文法、`scripts/ci-local.sh` はワークスペースのテストまで検査します。
+`--diagnostics` は経路、根拠の識別子や数値、時間を標準エラーに出します。会話、識別子、保管先が含まれうるローカルのログは共有前に確認してください。`scripts/ci-local.sh` はワークスペースのフォーマット・Clippy・全テストおよび Python プロトコル検査を実行します。
 
 ## 常駐ノードの調査機能
 

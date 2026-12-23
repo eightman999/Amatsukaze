@@ -107,6 +107,7 @@ fn short(s: &str, n: usize) -> String {
 
 impl Models {
     #[cfg(feature = "terminal")]
+    #[allow(dead_code)]
     pub fn portable(home: &Path, command: &mut Command, requested: &str) -> Result<Self> {
         let akebono = Akebono::load(&home.join("models/akebono/tokenizer.model"))?;
         let jev = Jev::load(&home.join("models/tokenizer/tokenizer.json"))?;
@@ -135,6 +136,7 @@ impl Models {
         })
     }
     #[cfg(feature = "resident-api")]
+    #[allow(dead_code)]
     pub fn cuda(home: &Path) -> Result<Self> {
         let start = Instant::now();
         let (worker, ready) = Pipe::start(
@@ -235,6 +237,7 @@ impl Models {
         Ok(answer)
     }
     #[cfg(feature = "terminal")]
+    #[allow(dead_code)]
     pub fn usage(&self, q: &str, answer: &mut String, limit: usize) -> Result<(Value, bool)> {
         let prompt = self.jev.encode(q).len();
         let (completion, truncated) = self.jev.bound(answer, limit)?;

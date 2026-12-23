@@ -251,6 +251,7 @@ fn model_files(
 
 /// Fetch only the pinned public checkpoint, never write to a user-supplied path.
 #[cfg(feature = "terminal")]
+#[allow(dead_code)]
 pub fn prepare_minidora(home: &Path, expected: &str) -> Result<()> {
     let models = home.join("models");
     let dest = models.join("minidora.safetensors");
@@ -270,6 +271,7 @@ pub fn prepare_minidora(home: &Path, expected: &str) -> Result<()> {
 }
 
 #[cfg(feature = "terminal")]
+#[allow(dead_code)]
 pub fn prepare_portable(home: &Path) -> Result<()> {
     fs::create_dir_all(home)?;
     model_files(home, &serde_json::from_str(LOCK)?, true, false)?;
@@ -320,6 +322,7 @@ pub fn local(home: &Path, checkpoint: &Path, prepare: bool) -> Result<()> {
 }
 
 #[cfg(feature = "resident-api")]
+#[allow(dead_code)]
 pub fn sakiyomi(home: &Path, prepare: bool) -> Result<std::path::PathBuf> {
     let source: Value = serde_json::from_str(SOURCES)?;
     // bin/ can be shared with another checkout.
@@ -366,6 +369,7 @@ pub fn stage_axiom(dir: &Path, prepare: bool) -> Result<()> {
 }
 
 #[cfg(feature = "resident-api")]
+#[allow(dead_code)]
 pub fn cuda(home: &Path) -> Result<()> {
     let pins: BTreeMap<String, String> =
         serde_json::from_str(include_str!("../../../scripts/fusion/cuda/lock.json"))?;

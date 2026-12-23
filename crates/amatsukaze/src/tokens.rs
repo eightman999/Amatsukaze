@@ -204,6 +204,7 @@ impl Akebono {
 impl Jev {
     #[cfg(test)]
     #[cfg(feature = "resident-api")]
+    #[allow(dead_code)]
     pub fn fixture() -> Self {
         let mut entries = vec![("<unk>".into(), 0.)];
         entries.extend((0..256).map(|b| (format!("<0x{b:02X}>"), 0.)));

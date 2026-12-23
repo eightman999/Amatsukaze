@@ -38,13 +38,10 @@ mod support;
 mod tokens;
 mod train;
 
-mod avatar;
-use kamimusuhi_local::browser;
 mod conversation;
 mod resident;
 #[cfg(unix)]
 mod shortlist;
-mod ui;
 mod writer;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -66,18 +63,6 @@ const HELP: &str = "Amatsukaze  （通常起動はこのMac内のみ）
   --lexical-prefilter         候補選択だけ従来の文字列検索を使用
   --fit / --evaluate          学習の再現 / 凍結した検索器の比較評価
   --calibrate / --study       独立の関連度モデルの測定 / 再判定の比較
-  --avatar-parts              指定原型を左右の手首・掌・10本の指に分割
-  --avatar-assemble           2段階の密度に同じ表情・動作を付けてGLBを作成
-  --avatar-check              全頂点を使って指の関節と隣接部の移動を測定
-  --ui-check                  一時個体とChromeで会話・3D・WAV・復帰を確認
-  --viewer-check              Chromeでオフライン表示と手指を確認
-  --avatar-viewer             オフラインビューアを組み立てる
-  --avatar-motion             HumanoitとThree.jsで両方のGLBを読み直す
-  --avatar-runtime            表示用に圧縮した原型の検証と不足時の復元
-  --avatar-masters            制作元の3つのGLBと照合表を別に保管
-  --avatar-zip                検証済みの成果物一式をまとめる
-  --avatar-source FILE        元のローカルGLBを指定
-  --avatar-out DIR            既存ファイルを保持し別の場所で組み立てる
   --ci                        変更に応じてテスト候補を表示
   --home PATH                 モデルと専用個体の格納先
   --checkpoint PATH           Minidora の固定した重み
@@ -96,7 +81,6 @@ struct Opt {
     home: PathBuf,
     checkpoint: PathBuf,
     target: PathBuf,
-    out: PathBuf,
     port: u16,
     provider_port: u16,
     writer_path: Option<PathBuf>,
@@ -116,7 +100,6 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Opt> {
         no_writer: false,
         lexical: false,
         target: PathBuf::new(),
-        out: "artifacts/mio-humanoit".into(),
         port: 18763,
         provider_port: 18764,
         cpu: false,
@@ -139,8 +122,6 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Opt> {
                 .context("引数に値が必要です")
         };
         match key {
-            "--avatar-source" => opt.target = next()?.into(),
-            "--avatar-out" => opt.out = next()?.into(),
             "--home" => opt.home = next()?.into(),
             "--checkpoint" => opt.checkpoint = next()?.into(),
             "--port" => opt.port = next()?.parse()?,
@@ -157,16 +138,6 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Opt> {
             }
             "--verify-writer"
             | "--conversation-check"
-            | "--ui-check"
-            | "--viewer-check"
-            | "--avatar-parts"
-            | "--avatar-assemble"
-            | "--avatar-check"
-            | "--avatar-motion"
-            | "--avatar-runtime"
-            | "--avatar-viewer"
-            | "--avatar-masters"
-            | "--avatar-zip"
             | "--temporary"
             | "--smoke"
             | "--prepare"
@@ -259,10 +230,6 @@ fn serve(opt: &Opt, models: models::Models) -> Result<()> {
     }
     let mut process = session.start()?;
     let url = session.url();
-    if opt.mode == "--ui-check" {
-        println!("{}", ui::resident(&url)?);
-        return Ok(());
-    }
     println!("澪に話しかける  {url}  （Ctrl+C で終了）");
     if opt.open
         && !Command::new("/usr/bin/open")
@@ -301,14 +268,6 @@ fn main() -> Result<()> {
                 .clone()
                 .unwrap_or_else(|| writer::DEFAULT.into());
             println!("{}", writer::Writer::new(file).verify()?);
-            return Ok(());
-        }
-        "--viewer-check" => {
-            println!("{}", ui::viewer(&opt.out)?);
-            return Ok(());
-        }
-        s if s.starts_with("--avatar-") => {
-            println!("{}", avatar::run(&opt)?);
             return Ok(());
         }
         "--ci" => {

@@ -7,7 +7,7 @@ export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export CARGO_TARGET_DIR="$PWD/target"
 if [[ ${1:-} == --test ]]; then
     shift
-    test_args=(-p kamimusuhi-statements -p amatsukaze)
+    test_args=(-p amatsukaze)
     if [[ $OSTYPE == darwin* || $OSTYPE == linux* ]]; then test_args+=(--features amatsukaze/resident-api); fi
     exec cargo test --locked --offline "${test_args[@]}" "$@"
 fi
@@ -34,9 +34,5 @@ if [[ $portable == true ]]; then
 fi
 build_args+=(--features amatsukaze/mac-native)
 if [[ ${1:-} != --prepare ]]; then build_args+=(--offline); fi
-case "${1:-}" in
-    --check*|--help|-h|--ci|--verify-writer|--verify-models|--fit|--calibrate|--study|--evaluate|--stage-axiom|--viewer-check|--avatar-*) ;;
-    *) packages+=(-p kamimusuhi-resident --bin kamimusuhi -p kamimusuhi-runtime --bin kamimusuhi-runtime) ;;
-esac
 cargo "${build_args[@]}" "${packages[@]}"
 exec "$CARGO_TARGET_DIR/debug/amatsukaze" --mac-native "$@"

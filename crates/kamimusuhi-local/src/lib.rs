@@ -1,4 +1,4 @@
-//! Local-only process and browser support for end-to-end tests and the desktop launcher.
+//! Local-only loopback HTTP and child-process helpers for Amatsukaze.
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use std::{
@@ -7,8 +7,6 @@ use std::{
     process::Child,
     time::Duration,
 };
-#[cfg(feature = "browser")]
-pub mod browser;
 pub mod wire;
 
 /// One bounded request. The caller owns the HTTP status policy and JSON decoder.

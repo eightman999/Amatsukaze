@@ -1,33 +1,17 @@
 [package]
 name = "kamimusuhi-local"
-description = "Loopback demo, local documentation checks and isolated browser checks"
+description = "Loopback HTTP wire and child-process helpers for Amatsukaze"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[features]
-default = ["browser"]
-browser = ["dep:tungstenite"]
-
-[[bin]]
-name = "demo-local"
-path = "src/bin/demo-local/main.rs"
-required-features = ["browser"]
-
 [dependencies]
 anyhow = "1"
-base64 = "0.22"
 httparse = "1"
-percent-encoding = "2"
-regex = "1"
 serde_json.workspace = true
-sha2.workspace = true
 subtle = "2.6"
-signal-hook = "0.3"
-tempfile.workspace = true
-tungstenite = { optional = true, version = "0.28", default-features = false, features = ["handshake"] }
 
 [lints]
 workspace = true

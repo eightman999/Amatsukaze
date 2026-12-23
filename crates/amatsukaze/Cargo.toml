@@ -17,27 +17,31 @@ name = "amatsukaze-api"
 path = "src/individual/main.rs"
 required-features = ["resident-api"]
 
+[[bin]]
+name = "mio-recall"
+path = "src/bin/mio-recall.rs"
+required-features = ["resident-api"]
+
 [features]
 default = ["terminal"]
-terminal = ["kamimusuhi-local/browser"]
-resident-api = ["dep:kamimusuhi-core", "dep:kamimusuhi-runtime"]
+terminal = []
+resident-api = ["dep:kamimusuhi-core", "dep:kamimusuhi-runtime", "dep:kamimusuhi-store-sqlite"]
 # The shared terminal, server and remote client do not need the Apple worker.
 mac-native = []
 
 [dependencies]
 kamimusuhi-core = { workspace = true, optional = true }
-kamimusuhi-runtime = { path = "../kamimusuhi-runtime", optional = true }
+kamimusuhi-runtime = { workspace = true, optional = true }
+kamimusuhi-store-sqlite = { workspace = true, optional = true }
 kamimusuhi-statements.workspace = true
-proc-macro2 = {version="1", features=["span-locations"]}
-syn = {version="2", features=["full","visit"]}
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "2", features = ["full", "visit"] }
 anyhow = "1"
 base64 = "0.22"
-flate2 = "1"
 half = { version = "2.7", default-features = false }
 regex = "1"
 serde.workspace = true
-# Keep GLB bounds identical whether the resident was built in the same command or separately.
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde_json.workspace = true
 sha2.workspace = true
 uuid.workspace = true
 signal-hook = "0.3"
