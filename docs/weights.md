@@ -58,12 +58,39 @@ Akebono は取得した重みから `akebono-128.mlpackage` を生成します�
 
 ### Kamimusuhi のモデルをすでに持っている場合
 
-[Mac 版](../crates/amatsukaze/native/models.mm)が使う Core ML パッケージのうち、R0 と JevLite は再利用できます。`--prepare` は保存先が空なら次の場所をリポジトリ直下から探し、見つけたパッケージにリンクして中身を照合します。見つからなければ公開版を取得するので、Kamimusuhi や open-jev-coreml を別途クローンする必要はありません。
+[Mac 版](../crates/amatsukaze/native/models.mm)が使う Core ML パッケージのうち、R0 と JevLite は再利用できます。`--prepare` は保存先が空なら次の場所をリポジトリ直下から探し、見つけたパッケージにリンクして中身を照合します。見つからなければ公開版を取得するので、Takamimusuhi や open-jev-coreml を別途クローンする必要はありません。
 
-- **R0** は [2026年11月27日に再学習した MLP の seed 0](https://huggingface.co/eightman999/kamimusuhi-r0-memory-gate/tree/2ea89cce568ce41bdc54d0e08f41fb08250dc305/coreml/r0_mlp_s0.mlpackage) を使います。ほかの seed や PyTorch の学習用ファイルは不要です。[学習時のコードと設定](https://github.com/eightman999/kamimusuhi/tree/26899cda7500650e6b51d5130e674af98a580a5a/experiments/r0) と [再学習の結果](../experiments/r0/reports/R0_RESULTS_RECREATED_2026-11-27.md) も参照できます。
-  - 参照先は `experiments/r0/artifacts/coreml/r0_mlp_s0.mlpackage` です。
+- **R0** は [2026年11月27日に再学習した MLP の seed 0](https://huggingface.co/eightman999/kamimusuhi-r0-memory-gate/tree/2ea89cce568ce41bdc54d0e08f41fb08250dc305/coreml/r0_mlp_s0.mlpackage) を使います。ほかの seed や PyTorch の学習用ファイルは不要です。[学習時のコードと設定](https://github.com/eightman999/kamimusuhi/tree/26899cda7500650e6b51d5130e674af98a580a5a/experiments/r0) と [移管先の再学習結果](https://github.com/eightman999/Takamimusuhi/blob/ff4042412a7ddfd0a7de9f1890a4f8d523c62a8a/experiments/r0/reports/R0_RESULTS_RECREATED_2026-11-27.md) も参照できます。
+  - まず移管先の `../Takamimusuhi/experiments/r0/artifacts/coreml/r0_mlp_s0.mlpackage` を探します。そこになければ、従来の `experiments/r0/artifacts/coreml/r0_mlp_s0.mlpackage` を探します。
 - **JevLite** は [512 版](https://huggingface.co/eightman999/jevlite-swechat-ja/tree/f547469aab39e9bb3583ec33c21ea7f37b66c4c5/coreml/jevlite-512.mlpackage) だけを使います。128 版と 256 版は不要です。語彙には上表の ModernBERT-ja を使います。
   - 参照先は `../open-jev-coreml/artifacts/coreml-swechat-ja-ane-v1/jevlite-512.mlpackage` です。
+
+### 研究資料の移管後にR0だけが見つからない場合
+
+旧環境のリンクが移管前の `kamimusuhi/experiments/r0` を指している場合があります。`--prepare` は既存のリンクを上書きしません。既定の保存先を修復するには、`readlink .local/fusion/models/r0/coreml/r0_mlp_s0.mlpackage` で旧パスを指すリンク切れを確認し、そのリンクだけを退避してから `scripts/amatsukaze --prepare` と `scripts/amatsukaze --check` を実行します。`models` を共有している場合は他の利用元にも変更が反映されます。
+
+共有先を変更せずに試すには、ほかの資産が準備済みで、隣の Takamimusuhi に同じ学習済みパッケージがある状態で、評価専用の保存先を用意します。以下は Amatsukaze 直下で実行し、既存のリンクと会話履歴は変更しません。既定以外の Minidora を使う場合は各コマンドに同じ `--checkpoint PATH` を指定します。
+
+```bash
+(
+  set -eu
+  staging=$(mktemp -d)
+  echo "評価用の保存先 $staging"
+  r0="$PWD/../Takamimusuhi/experiments/r0/artifacts/coreml/r0_mlp_s0.mlpackage"
+  test -d "$r0"
+  mkdir -p "$staging/models"
+  for item in bin jev akebono-128.mlpackage models/akebono models/miidu models/tokenizer models/reranker; do
+    ln -s "$PWD/.local/fusion/$item" "$staging/$item"
+  done
+  scripts/amatsukaze --prepare --home "$staging"
+  test "$staging/models/r0/coreml/r0_mlp_s0.mlpackage" -ef "$r0"
+  scripts/amatsukaze --home "$staging" --check
+  scripts/amatsukaze --home "$staging" --evaluate > "$staging/replay.json"
+  python3 evaluation/fusion/verify_snapshot.py --replay "$staging/replay.json"
+)
+```
+
+評価後に表示された一時ディレクトリだけを片付けます。ハッシュが合わない場合は異なるモデルを使った結果として扱い、固定済みの記録とは分けてください。
 
 ## 澪の記憶と重みの関係
 

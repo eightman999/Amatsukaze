@@ -2,7 +2,7 @@
 
 [sakiyomi 併用時の検索評価](sakiyomi/README.md)には、語句検索による補正の条件、対照結果と再現手順をまとめています。
 
-2026年12月18日。対象は [Mac の実行系](../../docs/amatsukaze.md) と、明示的に選ぶ [AXIOM のテキスト推論](../../scripts/fusion/axiom/README.md) です。モデルやエージェント全般の性能倍率は推定していません。
+初回測定は2026年12月18日。2026年12月29日に検索器の学習と既定の216問を再検証しました。対象は [Mac の実行系](../../docs/amatsukaze.md) と、明示的に選ぶ [AXIOM のテキスト推論](../../scripts/fusion/axiom/README.md) です。モデルやエージェント全般の性能倍率は推定していません。
 
 ## 実際の会話で残った記憶
 
@@ -14,7 +14,7 @@
 | [意味を用いる候補選択を追加](./baseline/native-conversation-v2.json) | 59/72 | 4 |
 | [技術用語を含む過去の決定も優先して調べる](./native-conversation.json) | 62/72 | 0 |
 
-最終版は直接質問24/24、言い換え14/24、未記録の質問での保留24/24でした。根拠を取り違えた回答は0件、根拠があるのに保留した例は10件でした。この2セットは開発中にも確認しました。新規の利用者や長期運用への一般化は未検証です。1台のマシン上でのプロセス再起動を含み、OS 再起動や障害下での複数ノード運用は含みません。
+最終版は直接質問24/24、言い換え14/24、未記録の質問での保留24/24でした。根拠を取り違えた回答は0件、根拠があるのに保留した例は10件でした。この2セットは開発中にも確認し、下の検索試験の `blind` と `heldout` と同じ設問を使いました。正解数を二つの試験で合算できません。新規の利用者や長期運用への一般化は未検証です。1台のマシン上でのプロセス再起動を含み、OS 再起動や障害下での複数ノード運用は含みません。
 
 ## 検索器だけを比較する
 
@@ -41,7 +41,22 @@
 - R0 は既に選ばれた候補について、制御したポインタの読出しと手掛かりの消去を検査しました。順序反転、特徴群の並べ替え12回ずつも記録しています。後述の追加セットでは、特徴を入れ替えたときの正解数が Miidu 17〜22、Swarm 54〜55、Babelea 54〜57 でした。Swarm と Babelea はこの問題群で寄与が安定しません。ある構成の得点差だけを因果的な改善と解釈できません。
 - [heldout](./heldout.tsv)、[blind](./blind.tsv)、[external](./external.tsv) は開発中に参照した合成回帰例です。再確認前の正解は34/36、33/36、68/72、再確認後は33/36、30/36、67/72でした。
 - [audit](./audit.tsv) は初期検索器の固定後に作成した別の72問です。再確認前55/72、誤採用7、取りこぼし10でした。再確認後58/72、誤採用2、取りこぼし12です。この結果を見て再確認方式を採用したため、最終版の未見テストとは呼べません。残る誤採用は、画材費の上限と1枚の料金、準備の集合時刻と終了時刻の混同です。
-- 移植前の検索器の採否と Rust 版は216件すべて一致しました。`results.json`、`*-results.json` のうち `native-results.json` 以外は比較元です。`baseline/` は変更前の測定履歴です。旧試作のハッシュは時点の記録で、現行ソースの照合には [freeze.sha256](./freeze.sha256) を使います。
+- 移植前の検索器の採否と Rust 版は216件すべて一致しました。`results.json`、`*-results.json` のうち `native-results.json` 以外は比較元です。`baseline/` は変更前の測定履歴です。[freeze.sha256](./freeze.sha256) は初回測定時のコミット `7d86001` に含まれる98ファイルの照合表です。
+
+### 再確認によって変わった回答
+
+| 合成セット | 再確認前 | 再確認後 | 正答に変化 | 正答から保留へ |
+| --- | ---: | ---: | ---: | ---: |
+| 方式の選択に使った audit | 55/72 | 58/72 | 5 | 2 |
+| 開発で参照した heldout・blind・external | 135/144 | 130/144 | 0 | 5 |
+
+改善した5問はすべて audit の未記録質問でした。誤った断定を避けるために保留を増やす選択です。どちらの集合も方式固定後の独立評価には使えません。採用条件は[実装](../../crates/amatsukaze/src/support.rs)と手元の学習・開発例、比較結果に基づきます。外部論文の正解率をしきい値に換算していません。
+
+### 2026年12月29日の再測定
+
+Mac で `f252198ad93854a7cf46fbab1673eb286ccc491f` にR0の参照先修正を適用し、`--fit` と既定の `--evaluate` を実行しました。[学習処理](../../crates/amatsukaze/src/train.rs)は開発例で「誤採用数 × 4 ＋ 取りこぼし数」が小さい組を選びます。1,728対から検索器を再学習すると、しきい値0.35、上位差0.15、開発18問の判定が再現し、出力は [retrained.json](./retrained.json) とJSONの値がすべて一致しました。4倍は設計上の重みで、誤りの実害を測定した値ではありません。
+
+旧固定表を修正前の `f252198` に直接適用すると43件一致、21件変更、34パス不在です。一方、評価用TSV 4本と係数のハッシュは同一で、Core ML を使った再測定の出力は [native-results.json](./native-results.json) とバイト単位で一致しました。SHA-256 は `29c18bb388f17d8e7ef7b219cc73f2553652899de2091ef162fcb4c3e4c3f165` です。R0 は移管先の同じパッケージを使いました。初回は一時保存先で、再確認では[旧リンクの修復](../../docs/weights.md)後に通常の保存先で資産を照合しました。会話試験、sakiyomi併用、遠隔推論は今回の再測定に含みません。
 
 ## モデル単体と統合の確認
 
@@ -58,12 +73,13 @@
 
 ## 調査から設計へ
 
-12月18日までに確認した公開資料を挙げます。モデル別の一次資料と利用箇所は[導入ガイド](../../docs/amatsukaze.md)にまとめています。以下の論文の手法をそのまま再現したという主張はしません。
+12月18日までに参照した資料に、12月29日の照合結果を加えました。モデル別の一次資料と利用箇所は[導入ガイド](../../docs/amatsukaze.md)にまとめています。以下の論文の手法をそのまま再現したという主張はしません。
 
-- **訂正・忘却・保留を分ける**　[LongMemEval](https://arxiv.org/abs/2410.10813)、[Hindsight](https://arxiv.org/abs/2512.12818)、[Remember, Verify, or Ask?](https://arxiv.org/abs/2608.19564)、[DolphinBench での Memanto 評価](https://arxiv.org/abs/2611.28231) を参照しました。想起できるかに加え、古い発言、出所の異なる文、未記録の属性を答えに使わなかったかを検査に含めました。
-- **何を探すかを文脈で絞る**　[ContextFact](https://arxiv.org/abs/2611.29155) と12月15日の [MemForage](https://arxiv.org/abs/2612.23512) を参照し、先に会話と訂正を確定してから候補を並べます。探索方策の強化学習は行っていません。
-- **外部推論を選ぶコスト**　[Step-level handoff](https://arxiv.org/abs/2610.07816)、[UCCI](https://arxiv.org/abs/2605.18796)、[Three Types of Cost-Aware LLM Routing](https://arxiv.org/abs/2612.07500)、12月14日の [When Is It Worth Asking the Large Model?](https://arxiv.org/abs/2612.21516) を参考に、モデルの選択、初回読込、生成、利用者の送信判断を区別しました。難しそうという判断だけでは SSH も外部送信も行いません。
-- **途中終了と表示品質**　[コーディングエージェントの時間制約](https://arxiv.org/abs/2611.24324) を参考に途中終了を記録しました。[The Shape of Speech](https://arxiv.org/abs/2610.03436) が扱う調音の自然さは、今回の発声区間・無音区間の確認だけでは測れません。[Beyond Recall](https://arxiv.org/abs/2612.18117) が扱う画像、動画、文書をまたいだ記憶も今のテキスト評価の外です。
+- **訂正・撤回・保留を分ける**　[LongMemEval v2](https://arxiv.org/abs/2410.10813v2) と [Remember, Verify, or Ask? v3](https://arxiv.org/abs/2608.19564v3) を参照し、訂正前の発言の混入と未記録の質問への誤答を別々に調べます。[Hindsightの技術報告](https://arxiv.org/pdf/2512.12818v1#page=2) は序論と表でモデル規模に食い違いがあり、[表4](https://arxiv.org/pdf/2512.12818v1#page=20)と[ACL版表2](https://aclanthology.org/2026.acl-demo.27.pdf#page=6)に従うとLoCoMoで20Bは83.18%、120Bは85.67%です。[Memantoの比較](https://arxiv.org/abs/2611.28231v1)はモデルと反復上限が異なります。これらは評価項目を考える参考に限ります。
+- **会話と訂正を先に確定する**　[ContextFact](https://arxiv.org/abs/2611.29155v1) は比較対象です。[発言の整理](../../crates/amatsukaze/src/envelope.rs)では過去の候補の関連順から新旧を決めず、時刻と訂正・撤回を確認します。[検索器](../../crates/amatsukaze/src/retrieval.rs)は同じ対象の競合候補が残れば保留します。この挙動を `chronological_correction_does_not_depend_on_rank` と `amendments_and_withdrawals` で検査しています。
+- **MemForageの数値は採用根拠から外す**　[MemForage 表1](https://arxiv.org/pdf/2612.23512v1#page=6)と引用元の[Memory-R1 表1](https://aclanthology.org/2026.acl-long.583.pdf#page=6)は、比較10行でF1とBLEUの100セルが同じ位置で一致する一方、質問カテゴリの列名が異なります。分類別ACCの差も共通の設問構成では総合差と整合しない組があります。分類別の優位や総合の改善幅は保留します。探索方策の強化学習は実施していません。
+- **外部推論を選ぶコスト**　[Step-level handoff](https://arxiv.org/abs/2610.07816v1)、[UCCI](https://arxiv.org/abs/2605.18796v1)、[Three Types of Cost-Aware LLM Routing](https://arxiv.org/abs/2612.07500v1)、12月14日の [When Is It Worth Asking the Large Model?](https://arxiv.org/abs/2612.21516v1) を参考に、モデルの選択、初回読込、生成、利用者の送信判断を区別しました。UCCIの費用約31%減は固有表現抽出でmicro-F1が0.932から0.91に変わる条件です。この削減率は自機の予算に使いません。難しそうという判断だけでは SSH も外部送信も行いません。
+- **途中終了と表示品質**　[コーディングエージェントの時間制約](https://arxiv.org/abs/2611.24324v1) を参考に途中終了を記録しました。[The Shape of Speech](https://arxiv.org/abs/2610.03436v1) が扱う調音の自然さは、今回の発声区間・無音区間の確認だけでは測れません。[Beyond Recall](https://arxiv.org/abs/2612.18117v1) が扱う画像、動画、文書をまたいだ記憶も今のテキスト評価の外です。
 
 地元 DRAG の指定された入口から確認した個別の関心は、Mac 上の短い会話、日本語の言い換え、履歴の出所、検索結果の量、単一の会話窓口でした。全体の需要の統計ではありません。参加者の引用や名前は収録しません。閲覧権限が必要な参照先はローカルの `artifacts/fusion/needs.md` に分離しました。Babelea の既存インデックスで指定のモデル名に一致した件数は0で、公開資料の調査とは別に扱いました。
 
@@ -74,17 +90,22 @@ CC Workers の読み取り専用レビューを2系統、計10件回収しまし
 リポジトリ直下で、準備済みの Mac から実行します。再学習と評価は標準出力に結果を出し、係数ファイルや過去の測定は上書きしません。
 
 ```bash
-shasum -a 256 -c evaluation/fusion/freeze.sha256
+# 過去のソースを当時のGitオブジェクトで照合。履歴に 7d86001 が必要です。
+python3 evaluation/fusion/verify_snapshot.py
 scripts/amatsukaze --test
 scripts/amatsukaze --verify-models
 scripts/amatsukaze --fit
 scripts/amatsukaze --calibrate
 scripts/amatsukaze --study
-scripts/amatsukaze --evaluate
+# 再測定結果は別ファイルに保存し、固定済みのJSONと照合します。
+replay=$(mktemp) && scripts/amatsukaze --evaluate > "$replay" &&
+  python3 evaluation/fusion/verify_snapshot.py --replay "$replay"
 scripts/amatsukaze --conversation-check
 scripts/amatsukaze --smoke
 scripts/amatsukaze --smoke --no-writer
 scripts/amatsukaze --ci
 ```
+
+過去の照合だけでは現行版の再現を確認できません。`--replay` は保存済み出力との完全一致を要求するため、差が出たら数値の丸め、実行環境、各設問の判定を切り分けてください。専用の保存先を使う場合はモデルを読み込むコマンドに `--home DIR` を付けます。[資産の参照先](../../docs/weights.md)も確認してください。
 
 `--verify-writer` には指定のローカル GGUF、`--ui-check` と `--viewer-check` にはローカルのブラウザが必要です。遠隔推論の測定はこの一括手順から外しています。

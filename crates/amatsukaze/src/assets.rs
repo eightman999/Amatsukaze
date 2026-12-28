@@ -208,6 +208,17 @@ fn build_tool(dest: &Path, project: &Value, binary: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
+fn local_r0_package(repo: &Path) -> std::path::PathBuf {
+    let package = "experiments/r0/artifacts/coreml/r0_mlp_s0.mlpackage";
+    let migrated = repo.join("../Takamimusuhi").join(package);
+    if migrated.is_dir() {
+        migrated
+    } else {
+        repo.join(package)
+    }
+}
+
 fn model_files(
     home: &Path,
     models: &BTreeMap<String, Model>,
@@ -227,16 +238,17 @@ fn model_files(
             let (package, prior) = if kind == "r0" {
                 (
                     "coreml/r0_mlp_s0.mlpackage",
-                    "experiments/r0/artifacts/coreml/r0_mlp_s0.mlpackage",
+                    local_r0_package(Path::new(".")),
                 )
             } else {
                 (
                     "jevlite-512.mlpackage",
-                    "../open-jev-coreml/artifacts/coreml-swechat-ja-ane-v1/jevlite-512.mlpackage",
+                    "../open-jev-coreml/artifacts/coreml-swechat-ja-ane-v1/jevlite-512.mlpackage"
+                        .into(),
                 )
             };
             let target = root.join(package);
-            if !target.try_exists()? && Path::new(prior).is_dir() {
+            if !target.try_exists()? && prior.is_dir() {
                 let parent = target.parent().context("invalid destination")?;
                 if !target.is_symlink() {
                     fs::create_dir_all(parent)?;
@@ -387,6 +399,26 @@ pub fn cuda(home: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn r0_lookup_handles_clean_legacy_and_migrated_layouts() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let repo = temp.path().join("Amatsukaze");
+        fs::create_dir(&repo)?;
+        assert!(!local_r0_package(&repo).exists());
+        let package = "experiments/r0/artifacts/coreml/r0_mlp_s0.mlpackage";
+        let legacy = repo.join(package);
+        fs::create_dir_all(&legacy)?;
+        assert_eq!(local_r0_package(&repo), legacy);
+        let migrated = temp.path().join("Takamimusuhi").join(package);
+        fs::create_dir_all(&migrated)?;
+        assert_eq!(
+            local_r0_package(&repo).canonicalize()?,
+            migrated.canonicalize()?
+        );
+        Ok(())
+    }
+
     #[test]
     fn checked_locked_blobs() -> Result<()> {
         let temp = tempfile::tempdir()?;
